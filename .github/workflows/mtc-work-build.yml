@@ -1,0 +1,38 @@
+name: MTC Work build validation
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'mtc-work-&-crew/src/**'
+      - 'mtc-work-&-crew/package.json'
+      - 'mtc-work-&-crew/vite.config.ts'
+      - 'mtc-work-&-crew/tsconfig.json'
+      - 'mtc-work-&-crew/firestore.rules'
+      - '.github/workflows/mtc-work-build.yml'
+  pull_request:
+    paths:
+      - 'mtc-work-&-crew/**'
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: mtc-work-&-crew
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install dependencies
+        run: npm install --no-package-lock --no-audit --no-fund
+      - name: Type check
+        run: npm run lint
+      - name: Build production bundle
+        run: npm run build
