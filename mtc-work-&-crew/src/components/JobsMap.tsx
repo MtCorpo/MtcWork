@@ -29,6 +29,7 @@ import {
   AnnouncementModule,
   AppLanguage,
   COUNTRY_CENTERS,
+  CourierPresence,
   GlobalCountryCode,
   JobItem,
   NormalizedAbroadOffer,
@@ -102,6 +103,9 @@ interface JobsMapProps {
   onCitySelected?: (city: CityPreset) => void;
   isLiveGps?: boolean;
   onToggleLiveGps?: () => void;
+  liveCouriers?: CourierPresence[];
+  isCourierAvailable?: boolean;
+  onToggleCourierAvailability?: () => void;
   initialFocus?: {
     lat: number;
     lng: number;
@@ -114,6 +118,7 @@ interface JobsMapProps {
 interface UnifiedPin {
   id: string;
   kind: 'LOCAL_JOB' | 'WORKER' | 'ABROAD_JOB' | 'STAY' | 'TRANSIT';
+  courier?: CourierPresence;
   lat: number;
   lng: number;
   countryCode: FlagCode;
@@ -199,7 +204,7 @@ const PinMarker: React.FC<PinMarkerProps> = ({
       : pin.kind === 'TRANSIT'
         ? 'Komunikacja / Przejazd'
         : pin.kind === 'WORKER'
-          ? t.mapWorkerPinLabel
+          ? pin.courier ? 'Kurier dostępny teraz' : t.mapWorkerPinLabel
           : pin.kind === 'ABROAD_JOB'
             ? t.mapForeignPinLabel
             : pin.isTopOffer
@@ -438,6 +443,9 @@ export const JobsMap: React.FC<JobsMapProps> = ({
   onCitySelected,
   isLiveGps = false,
   onToggleLiveGps,
+  liveCouriers = [],
+  isCourierAvailable = false,
+  onToggleCourierAvailability,
   initialFocus = null,
 }) => {
   const apiKey = import.meta.env.VITE_GOOGLE_MAPS_API_KEY as string | undefined;
@@ -467,6 +475,29 @@ export const JobsMap: React.FC<JobsMapProps> = ({
     const raw: UnifiedPin[] = [];
 
     if (activePillar === 'ZLECENIA') {
+      if (activeModule === 'SZUKAM_ZAJECIA') {
+        for (const courier of liveCouriers) {
+          if (countryFilter !== 'ALL' && countryFilter !== 'PL') continue;
+          const distance = userLocation
+            ? haversineDistanceKm(userLocation, { lat: courier.lat, lng: courier.lng })
+            : undefined;
+          raw.push({
+            id: `live-courier-${courier.uid}`,
+            kind: 'WORKER',
+            lat: courier.lat,
+            lng: courier.lng,
+            countryCode: 'PL',
+            badgeText: 'WOLNY',
+            title: 'Kurier dostępny teraz',
+            locationText: courier.city,
+            priceText: 'Dostępny w pobliżu',
+            subtitle: 'Udostępniona przybliżona lokalizacja',
+            isTopOffer: false,
+            courier,
+            distanceKm: distance,
+          });
+        }
+      }
       const activeJobs = jobs.filter((j) =>
         activeModule === 'SZUKAM_ZAJECIA'
           ? j.moduleType === 'SZUKAM_ZAJECIA'
@@ -558,7 +589,7 @@ export const JobsMap: React.FC<JobsMapProps> = ({
       });
     }
     return spread;
-  }, [jobs, abroadOffers, activeModule, activePillar, catalogItems, countryFilter, userLocation]);
+  }, [jobs, abroadOffers, activeModule, activePillar, catalogItems, liveCouriers, userLocation, countryFilter, countryFilter, userLocation]);
 
   const matchingCities = useMemo(() => {
     const q = cityQuery.trim().toLowerCase();
@@ -588,7 +619,7 @@ export const JobsMap: React.FC<JobsMapProps> = ({
     } else if (pin.abroadOffer) {
       onClearSelection();
       setSelectedAbroadPinId(pin.id);
-    } else if (pin.catalogItem) {
+    } else if (pin.catalogItem || pin.courier) {
       setSelectedAbroadPinId(pin.id);
     }
   };
@@ -830,6 +861,18 @@ export const JobsMap: React.FC<JobsMapProps> = ({
             >
               <Footprints className="w-3 h-3" />
               <span>Spacer</span>
+            </button>
+          )}
+
+          {activeModule === 'SZUKAM_ZAJECIA' && onToggleCourierAvailability && (
+            <button
+              type="button"
+              onClick={onToggleCourierAvailability}
+              className={`rounded-full px-2.5 py-1 text-[9.5px] font-black border shadow-md inline-flex items-center gap-1 cursor-pointer ${isCourierAvailable ? 'bg-emerald-300 text-slate-950 border-white' : 'bg-[#091a34]/90 text-emerald-200 border-emerald-300/45'}`}
+              aria-pressed={isCourierAvailable}
+              title="Dobrowolnie pokaż przybliżoną lokalizację jako dostępny kurier"
+            >
+              <span>{isCourierAvailable ? 'JESTEM WOLNY' : 'DOSTĘPNY KURIER'}</span>
             </button>
           )}
 
