@@ -437,7 +437,6 @@ export function subscribeToCourierPresence(
   // A small time buffer lets Firestore prove the query is stricter than request.time.
   const activeQuery = query(
     collection(db, 'courierPresence'),
-    where('active', '==', true),
     where('expiresAt', '>', Timestamp.fromMillis(Date.now() + 5000)),
     limit(100)
   );
