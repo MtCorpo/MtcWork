@@ -40,6 +40,15 @@ export interface UserProfileDoc {
   szukamPracy: SzukamPracyProfileData;
 }
 
+export interface CourierPresence {
+  uid: string;
+  displayName: string;
+  city: string;
+  lat: number;
+  lng: number;
+  expiresAtMs: number;
+}
+
 export interface PublicProfileSummary {
   uid: string;
   displayName: string;
