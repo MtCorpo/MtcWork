@@ -28,6 +28,7 @@ import {
   query,
   serverTimestamp,
   setDoc,
+  Timestamp,
   updateDoc,
   where,
 } from 'firebase/firestore';
@@ -38,6 +39,7 @@ import {
   AnnouncementModule,
   ChatMessage,
   ChatThread,
+  CourierPresence,
   JobCompletionRecord,
   JobItem,
   JobNotificationItem,
@@ -393,6 +395,66 @@ export async function saveUserProfile(profile: UserProfileDoc): Promise<UserProf
   } catch (error) {
     handleFirestoreError(error, OperationType.WRITE, path);
   }
+}
+
+export async function publishCourierPresence(
+  uid: string,
+  displayName: string,
+  city: string,
+  lat: number,
+  lng: number
+): Promise<void> {
+  if (!auth.currentUser || auth.currentUser.uid !== uid || !auth.currentUser.emailVerified) {
+    throw new Error('Wymagane jest zalogowane i zweryfikowane konto kuriera.');
+  }
+  const safeLat = Math.round(lat * 1000) / 1000;
+  const safeLng = Math.round(lng * 1000) / 1000;
+  await setDoc(doc(db, 'courierPresence', uid), {
+    uid,
+    displayName: (displayName.trim() || 'Kurier MTC').slice(0, 80),
+    city: (city.trim() || 'Lokalizacja w pobliżu').slice(0, 60),
+    lat: safeLat,
+    lng: safeLng,
+    active: true,
+    expiresAt: Timestamp.fromMillis(Date.now() + 2 * 60 * 1000),
+    updatedAt: serverTimestamp(),
+  });
+}
+
+export async function clearCourierPresence(uid: string): Promise<void> {
+  if (!auth.currentUser || auth.currentUser.uid !== uid) return;
+  try {
+    await deleteDoc(doc(db, 'courierPresence', uid));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, `courierPresence/${uid}`);
+  }
+}
+
+export function subscribeToCourierPresence(
+  onUpdate: (couriers: CourierPresence[]) => void,
+  onError?: (error: Error) => void
+): () => void {
+  const activeQuery = query(
+    collection(db, 'courierPresence'),
+    where('active', '==', true),
+    where('expiresAt', '>', Timestamp.now()),
+    limit(100)
+  );
+  return onSnapshot(activeQuery, (snap) => {
+    const couriers = snap.docs.map((d) => {
+      const data = d.data();
+      const expiresAt = data.expiresAt as { toMillis?: () => number } | undefined;
+      return {
+        uid: String(data.uid || d.id),
+        displayName: String(data.displayName || 'Kurier MTC'),
+        city: String(data.city || 'W pobliżu'),
+        lat: Number(data.lat),
+        lng: Number(data.lng),
+        expiresAtMs: expiresAt?.toMillis?.() ?? 0,
+      };
+    }).filter((c) => Number.isFinite(c.lat) && Number.isFinite(c.lng) && c.expiresAtMs > Date.now());
+    onUpdate(couriers);
+  }, (error) => onError?.(error));
 }
 
 export async function fetchPublicProfilesFromFirestore(): Promise<PublicProfileSummary[]> {
