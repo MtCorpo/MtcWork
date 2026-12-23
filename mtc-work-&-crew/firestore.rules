@@ -463,6 +463,26 @@ service cloud.firestore {
       );
     }
 
+    // Live courier availability: approximate coordinates, opt-in, short-lived, verified users only.
+    match /courierPresence/{userId} {
+      allow get, list: if isVerifiedUser()
+        && existing().active == true
+        && existing().expiresAt > request.time;
+      allow create, update: if isVerifiedUser()
+        && isOwner(userId)
+        && incoming().keys().hasOnly(['uid', 'displayName', 'city', 'lat', 'lng', 'active', 'expiresAt', 'updatedAt'])
+        && incoming().uid == userId
+        && incoming().displayName is string && incoming().displayName.size() >= 1 && incoming().displayName.size() <= 80
+        && incoming().city is string && incoming().city.size() >= 1 && incoming().city.size() <= 60
+        && incoming().lat is number && incoming().lat >= -90 && incoming().lat <= 90
+        && incoming().lng is number && incoming().lng >= -180 && incoming().lng <= 180
+        && incoming().active == true
+        && incoming().expiresAt is timestamp
+        && incoming().expiresAt > request.time
+        && incoming().updatedAt == request.time;
+      allow delete: if isVerifiedUser() && isOwner(userId);
+    }
+
     // Verified Reviews
     match /reviews/{reviewId} {
       allow get: if isValidId(reviewId) && existing().visibility == 'PUBLIC';
