@@ -351,7 +351,7 @@ export const AuthPanelModal: React.FC<AuthPanelModalProps> = ({
     >
       {/* Seamless blurred ambient backdrop for wide viewports */}
       <img
-        src="/assets/aistudio/1797870508164_a728f9e7.jpg"
+        src="./assets/aistudio/1797870508164_a728f9e7.jpg"
         alt=""
         aria-hidden="true"
         className="fixed inset-0 w-full h-full object-cover blur-2xl scale-110 opacity-55 pointer-events-none select-none"
@@ -364,7 +364,7 @@ export const AuthPanelModal: React.FC<AuthPanelModalProps> = ({
         noValidate
       >
         <img
-          src="/assets/aistudio/1797870508164_a728f9e7.jpg"
+          src="./assets/aistudio/1797870508164_a728f9e7.jpg"
           alt="MTC WORK — Zaloguj się"
           className="block max-w-full max-h-[calc(100dvh-54px)] w-auto h-auto select-none pointer-events-none shadow-2xl rounded-sm"
         />

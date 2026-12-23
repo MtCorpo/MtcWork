@@ -39,7 +39,7 @@ export const LandingGate: React.FC<LandingGateProps> = ({
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950 overflow-hidden">
       {/* Ambient blurred backdrop so sidebars on non-16:9 screens blend seamlessly */}
       <img
-        src="/assets/aistudio/Gemini_Generated_Image_3_0d702e8c.jpeg"
+        src="./assets/aistudio/Gemini_Generated_Image_3_0d702e8c.jpeg"
         alt=""
         aria-hidden="true"
         className="fixed inset-0 w-full h-full object-cover blur-xl scale-110 opacity-70 pointer-events-none select-none"
@@ -48,7 +48,7 @@ export const LandingGate: React.FC<LandingGateProps> = ({
       {/* Exact aspect-locked graphic stage — no extra panel, no duplicate logo */}
       <div className="relative z-10 inline-block max-w-full max-h-screen">
         <img
-          src="/assets/aistudio/Gemini_Generated_Image_3_0d702e8c.jpeg"
+          src="./assets/aistudio/Gemini_Generated_Image_3_0d702e8c.jpeg"
           alt="MTC WORK — Platforma Pracy"
           className="block max-w-full max-h-screen w-auto h-auto select-none pointer-events-none shadow-2xl"
         />
