@@ -983,6 +983,13 @@ export default function App() {
     );
   }, [authReady, firebaseUser?.uid, firebaseUser?.emailVerified]);
 
+  // Never carry courier-sharing consent across sign-out or into another app mode.
+  useEffect(() => {
+    if (!firebaseUser?.emailVerified || activeModule !== 'SZUKAM_ZAJECIA') {
+      setIsCourierAvailable(false);
+    }
+  }, [firebaseUser?.uid, firebaseUser?.emailVerified, activeModule]);
+
   useEffect(() => {
     if (!isLiveGps && !isCourierAvailable) return;
     if (typeof navigator === 'undefined' || !navigator.geolocation) {
