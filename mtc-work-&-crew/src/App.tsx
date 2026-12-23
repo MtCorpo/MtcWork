@@ -68,6 +68,7 @@ import {
   SocialAuthProviderId,
   SubAccountWallet,
   UserProfileDoc,
+  CourierPresence,
 } from './types/jobs';
 import { UI_DICT } from './lib/i18n';
 import {
@@ -88,6 +89,9 @@ import {
   fetchPublicJobsFromFirestore,
   fetchPublicProfilesFromFirestore,
   fetchPublicReviewsFromFirestore,
+  publishCourierPresence,
+  clearCourierPresence,
+  subscribeToCourierPresence,
   formatAuthErrorPolish,
   formatEmailAuthErrorPolish,
   isAdminEmail,
@@ -303,6 +307,8 @@ export default function App() {
     return [];
   });
   const [userLocation, setUserLocation] = useState<{ lat: number; lng: number } | null>(null);
+  const [liveCouriers, setLiveCouriers] = useState<CourierPresence[]>([]);
+  const [isCourierAvailable, setIsCourierAvailable] = useState<boolean>(false);
   const [recenterTrigger, setRecenterTrigger] = useState<number>(0);
   const [quotaExceeded, setQuotaExceeded] = useState<boolean>(false);
 
@@ -964,22 +970,84 @@ export default function App() {
     };
   }, [quotaAccountKey]);
 
-  // Real-time GPS watchPosition tracking when enabled
+  // Live courier availability is opt-in. Coordinates are rounded to roughly 100 m
+  // and presence automatically expires after two minutes without a fresh GPS update.
   useEffect(() => {
-    if (!isLiveGps || typeof navigator === 'undefined' || !navigator.geolocation) return;
+    if (!authReady || !firebaseUser?.emailVerified) {
+      setLiveCouriers([]);
+      return;
+    }
+    return subscribeToCourierPresence(
+      setLiveCouriers,
+      (error) => console.warn('MTC courier presence listener:', error.message)
+    );
+  }, [authReady, firebaseUser?.uid, firebaseUser?.emailVerified]);
+
+  useEffect(() => {
+    if (!isLiveGps && !isCourierAvailable) return;
+    if (typeof navigator === 'undefined' || !navigator.geolocation) {
+      setIsLiveGps(false);
+      setIsCourierAvailable(false);
+      return;
+    }
+    let lastPresenceWriteAt = 0;
     const watchId = navigator.geolocation.watchPosition(
       (pos) => {
-        setUserLocation({ lat: pos.coords.latitude, lng: pos.coords.longitude });
+        const coords = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+        setUserLocation(coords);
+        if (isCourierAvailable && firebaseUser?.emailVerified) {
+          const now = Date.now();
+          if (now - lastPresenceWriteAt >= 25000) {
+            lastPresenceWriteAt = now;
+            void publishCourierPresence(
+              firebaseUser.uid,
+              userProfile?.displayName || 'Kurier MTC',
+              userProfile?.city || 'W pobliżu',
+              coords.lat,
+              coords.lng
+            ).catch((error) => console.warn('Nie udało się opublikować dostępności kuriera:', error));
+          }
+        }
       },
       () => {
         setIsLiveGps(false);
+        setIsCourierAvailable(false);
+        if (firebaseUser?.uid) void clearCourierPresence(firebaseUser.uid);
+        showToast('Nie udało się odczytać GPS. Dostępność kuriera została wyłączona.');
       },
       { enableHighAccuracy: true, maximumAge: 5000, timeout: 10000 }
     );
     return () => {
       navigator.geolocation.clearWatch(watchId);
+      if (isCourierAvailable && firebaseUser?.uid) {
+        void clearCourierPresence(firebaseUser.uid);
+      }
     };
-  }, [isLiveGps]);
+  }, [isLiveGps, isCourierAvailable, firebaseUser?.uid, firebaseUser?.emailVerified, userProfile?.displayName, userProfile?.city]);
+
+  const handleToggleCourierAvailability = () => {
+    if (!firebaseUser?.emailVerified) {
+      showToast('Aby pokazać dostępność kuriera, zaloguj się i zweryfikuj konto.');
+      setShowAuthModal(true);
+      return;
+    }
+    if (activeModule !== 'SZUKAM_ZAJECIA') {
+      showToast('Przełącz mapę na „Szukam zajęcia”, aby włączyć dostępność kuriera.');
+      setActiveModule('SZUKAM_ZAJECIA');
+      return;
+    }
+    if (!navigator.geolocation) {
+      showToast('Twoja przeglądarka nie obsługuje GPS.');
+      return;
+    }
+    setIsCourierAvailable((current) => !current);
+    if (isCourierAvailable) {
+      void clearCourierPresence(firebaseUser.uid);
+      showToast('Wyłączono widoczność dostępności kuriera.');
+    } else {
+      showToast('Włączono udostępnianie przybliżonej lokalizacji na czas dostępności.');
+    }
+  };
 
   const handleToggleLiveGps = () => {
     if (!navigator.geolocation) {
@@ -3170,6 +3238,9 @@ export default function App() {
                     }}
                     isLiveGps={isLiveGps}
                     onToggleLiveGps={handleToggleLiveGps}
+                    liveCouriers={liveCouriers}
+                    isCourierAvailable={isCourierAvailable}
+                    onToggleCourierAvailability={handleToggleCourierAvailability}
                   />
                 </div>
               )}
