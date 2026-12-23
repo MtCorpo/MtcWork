@@ -1,0 +1,6 @@
+{
+  "name": "MTC WORK & CREW",
+  "description": "Lokalne ogłoszenia zleceń (Dam pracę) oraz osób szukających zajęcia w czasie wolnym na mapie Google Maps.",
+  "requestFramePermissions": ["geolocation"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

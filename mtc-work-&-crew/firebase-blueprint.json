@@ -1,0 +1,921 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private user account profile containing dual-role preferences for Dam Prace (client) and Szukam Pracy / Zlecenia (worker).",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Firebase Auth UID",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "description": "User full name or display handle",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "Verified account email address",
+          "maxLength": 160
+        },
+        "photoURL": {
+          "type": "string",
+          "description": "Avatar image URL from Google or social provider",
+          "maxLength": 500
+        },
+        "phone": {
+          "type": "string",
+          "description": "Optional contact phone number",
+          "maxLength": 24
+        },
+        "city": {
+          "type": "string",
+          "description": "Primary city or region",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "activeRole": {
+          "type": "string",
+          "enum": ["DAM_PRACE", "SZUKAM_ZAJECIA"],
+          "description": "Currently selected account profile role"
+        },
+        "providerId": {
+          "type": "string",
+          "description": "Authentication provider identifier",
+          "maxLength": 40
+        },
+        "damPrace": {
+          "type": "object",
+          "description": "Client / employer profile settings for Dam Prace"
+        },
+        "szukamPracy": {
+          "type": "object",
+          "description": "Worker / free-time job seeker profile settings for Szukam Pracy / Zlecenia"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server update timestamp"
+        }
+      },
+      "required": [
+        "uid",
+        "displayName",
+        "email",
+        "city",
+        "activeRole",
+        "providerId",
+        "damPrace",
+        "szukamPracy",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "PublicProfile": {
+      "title": "PublicProfile",
+      "description": "Publicly visible worker or client card without private PII such as email or phone.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "visibility": {
+          "type": "string",
+          "enum": ["PUBLIC"]
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "photoURL": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "city": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "activeRole": {
+          "type": "string",
+          "enum": ["DAM_PRACE", "SZUKAM_ZAJECIA"]
+        },
+        "headline": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "skillsText": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "hourlyRatePln": {
+          "type": "number"
+        },
+        "availability": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "availableNow": {
+          "type": "boolean"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "uid",
+        "visibility",
+        "displayName",
+        "city",
+        "activeRole",
+        "headline",
+        "skillsText",
+        "hourlyRatePln",
+        "availability",
+        "availableNow",
+        "updatedAt"
+      ]
+    },
+    "JobPosting": {
+      "title": "JobPosting",
+      "description": "Local job posting (Dam Prace) or free-time task availability (Szukam Zajecia) with freeze and auto-delete lifecycle.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerUid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "assigneeUid": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "visibility": {
+          "type": "string",
+          "enum": ["PUBLIC"]
+        },
+        "moduleType": {
+          "type": "string",
+          "enum": ["DAM_PRACE", "SZUKAM_ZAJECIA"]
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "city": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "distanceKm": {
+          "type": "number"
+        },
+        "tag": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "whenLabel": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "priceLabel": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "baseAmountPln": {
+          "type": "number"
+        },
+        "finalizedAmountPln": {
+          "type": "number"
+        },
+        "blikSupportText": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "status": {
+          "type": "string",
+          "enum": ["OPEN", "ACCEPTED", "FROZEN", "COMPLETED"]
+        },
+        "autoDeleteOnComplete": {
+          "type": "boolean"
+        },
+        "frozenReason": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "counterpartyName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "counterpartyRole": {
+          "type": "string",
+          "enum": ["Zleceniodawca", "Wykonawca"]
+        },
+        "pinBadge": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "pinColor": {
+          "type": "string",
+          "enum": ["amber", "blue", "emerald"]
+        },
+        "lat": {
+          "type": "number"
+        },
+        "lng": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "ownerUid",
+        "assigneeUid",
+        "visibility",
+        "moduleType",
+        "title",
+        "city",
+        "distanceKm",
+        "tag",
+        "whenLabel",
+        "priceLabel",
+        "baseAmountPln",
+        "blikSupportText",
+        "status",
+        "counterpartyName",
+        "counterpartyRole",
+        "pinBadge",
+        "pinColor",
+        "lat",
+        "lng",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Review": {
+      "title": "Review",
+      "description": "1-5 star rating and written review left after job acceptance or completion.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "jobId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "jobTitle": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "partyRole": {
+          "type": "string",
+          "enum": ["WORKER_TO_CLIENT", "CLIENT_TO_WORKER"]
+        },
+        "authorUid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "authorName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "targetName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "rating": {
+          "type": "number"
+        },
+        "comment": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500
+        },
+        "visibility": {
+          "type": "string",
+          "enum": ["PUBLIC"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "jobId",
+        "jobTitle",
+        "partyRole",
+        "authorUid",
+        "authorName",
+        "targetName",
+        "rating",
+        "comment",
+        "visibility",
+        "createdAt"
+      ]
+    },
+    "JobNotification": {
+      "title": "JobNotification",
+      "description": "Role-targeted job offer and lifecycle notifications for logged-in employers (DAM_PRACE) and workers (SZUKAM_ZAJECIA).",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "authorUid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "recipientUid": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "targetRole": {
+          "type": "string",
+          "enum": ["DAM_PRACE", "SZUKAM_ZAJECIA", "ALL"]
+        },
+        "type": {
+          "type": "string",
+          "enum": ["NEW_JOB", "JOB_ACCEPTED", "PRICE_PROPOSAL", "JOB_FROZEN", "JOB_COMPLETED_DELETED", "SYSTEM"]
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "body": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 300
+        },
+        "jobId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "city": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "isRead": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "authorUid",
+        "recipientUid",
+        "targetRole",
+        "type",
+        "title",
+        "body",
+        "isRead",
+        "createdAt"
+      ]
+    },
+    "PaymentEvent": {
+      "title": "PaymentEvent",
+      "description": "Recorded BLIK, Revolut, Polish Bank, or SMS Premium support/settlement transaction without private email/phone PII.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "payerName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "method": {
+          "type": "string",
+          "enum": ["BLIK_PHONE", "BLIK_CODE", "BLIK_BANK", "BLIK_REVOLUT", "SMS_PREMIUM"]
+        },
+        "providerLabel": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "amountPln": {
+          "type": "number"
+        },
+        "jobId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "jobTitle": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "status": {
+          "type": "string",
+          "enum": ["CONFIRMED", "PENDING_SMS"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "uid",
+        "payerName",
+        "method",
+        "providerLabel",
+        "amountPln",
+        "status",
+        "createdAt"
+      ]
+    },
+    "JobCompletionRecord": {
+      "title": "JobCompletionRecord",
+      "description": "Archived balance record saved when a job is completed and auto-deleted from active listings.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "jobId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "jobTitle": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "moduleType": {
+          "type": "string",
+          "enum": ["DAM_PRACE", "SZUKAM_ZAJECIA"]
+        },
+        "amountPln": {
+          "type": "number"
+        },
+        "city": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "completedByUid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "autoDeleted": {
+          "type": "boolean"
+        },
+        "visibility": {
+          "type": "string",
+          "enum": ["PUBLIC"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "jobId",
+        "jobTitle",
+        "moduleType",
+        "amountPln",
+        "city",
+        "completedByUid",
+        "autoDeleted",
+        "visibility",
+        "createdAt"
+      ]
+    },
+    "MtcOsAgent": {
+      "title": "MtcOsAgent",
+      "description": "Operational agent inside MTC OS Central managing MTC Work modules, billing, notifications, and auto-cleanup.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "scope": {
+          "type": "string",
+          "enum": ["DAM_PRACE", "SZUKAM_ZAJECIA", "PLATNOSCI", "MODERACJA", "POWIADOMIENIA"]
+        },
+        "status": {
+          "type": "string",
+          "enum": ["ACTIVE", "PAUSED"]
+        },
+        "mode": {
+          "type": "string",
+          "enum": ["AUTO", "SUPERVISED"]
+        },
+        "tasksHandled": {
+          "type": "number"
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 240
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "scope",
+        "status",
+        "mode",
+        "tasksHandled",
+        "description",
+        "updatedAt"
+      ]
+    },
+    "AbroadOffer": {
+      "title": "AbroadOffer",
+      "description": "Normalized foreign job offer strictly for DE, NL, SE, or NO synchronized at 07:00 CET/CEST.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 140
+        },
+        "country_code": {
+          "type": "string",
+          "enum": ["DE", "NL", "SE", "NO"]
+        },
+        "location": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "salary_raw": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "currency": {
+          "type": "string",
+          "enum": ["EUR", "SEK", "NOK"]
+        },
+        "source_label": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "source_url": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500
+        },
+        "updated_at": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "is_active": {
+          "type": "boolean"
+        },
+        "visibility": {
+          "type": "string",
+          "enum": ["PUBLIC"]
+        },
+        "syncedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "title",
+        "country_code",
+        "location",
+        "salary_raw",
+        "currency",
+        "source_label",
+        "source_url",
+        "updated_at",
+        "is_active",
+        "visibility",
+        "syncedAt"
+      ]
+    },
+    "AbroadSyncReport": {
+      "title": "AbroadSyncReport",
+      "description": "Morning 07:00 CET/CEST sync summary for DE, NL, SE, and NO job offers.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "sync_mode": {
+          "type": "string",
+          "enum": ["FOREIGN_ONLY_DE_NL_SE_NO"]
+        },
+        "schedule_label": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "warsaw_date": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 20
+        },
+        "updated_at": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "active_de": { "type": "number" },
+        "active_nl": { "type": "number" },
+        "active_se": { "type": "number" },
+        "active_no": { "type": "number" },
+        "total_active": { "type": "number" },
+        "added_today": { "type": "number" },
+        "deactivated_or_removed": { "type": "number" },
+        "skipped_domestic_or_local": { "type": "number" },
+        "visibility": {
+          "type": "string",
+          "enum": ["PUBLIC"]
+        },
+        "syncedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "sync_mode",
+        "schedule_label",
+        "warsaw_date",
+        "updated_at",
+        "active_de",
+        "active_nl",
+        "active_se",
+        "active_no",
+        "total_active",
+        "added_today",
+        "deactivated_or_removed",
+        "skipped_domestic_or_local",
+        "visibility",
+        "syncedAt"
+      ]
+    },
+    "JobChatMeta": {
+      "title": "JobChatMeta",
+      "description": "Real-time job negotiation metadata storing agreed price, agreed timings, and participants.",
+      "type": "object",
+      "properties": {
+        "jobId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerUid": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "assigneeUid": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "negotiationStatus": {
+          "type": "string",
+          "enum": ["NEGOTIATING", "FINALIZED"]
+        },
+        "agreedAmountPln": {
+          "type": "number"
+        },
+        "timingStatus": {
+          "type": "string",
+          "enum": ["NEGOTIATING", "FINALIZED"]
+        },
+        "agreedTimingLabel": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "jobId",
+        "ownerUid",
+        "assigneeUid",
+        "negotiationStatus",
+        "agreedAmountPln",
+        "timingStatus",
+        "agreedTimingLabel",
+        "updatedAt"
+      ]
+    },
+    "JobChatMessage": {
+      "title": "JobChatMessage",
+      "description": "Real-time chat message with text, compressed job-site photo, price proposal, or timing proposal.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "jobId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "senderUid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "senderName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "senderRole": {
+          "type": "string",
+          "enum": ["USER", "SYSTEM"]
+        },
+        "text": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "imageUrl": {
+          "type": "string",
+          "maxLength": 350000
+        },
+        "imageCaption": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "proposalAmountPln": {
+          "type": "number"
+        },
+        "proposalNote": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "proposalStatus": {
+          "type": "string",
+          "enum": ["NONE", "PENDING", "ACCEPTED", "COUNTERED"]
+        },
+        "timingLabel": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "timingNote": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "timingStatus": {
+          "type": "string",
+          "enum": ["NONE", "PENDING", "ACCEPTED", "COUNTERED"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "jobId",
+        "senderUid",
+        "senderName",
+        "senderRole",
+        "text",
+        "imageUrl",
+        "imageCaption",
+        "proposalAmountPln",
+        "proposalNote",
+        "proposalStatus",
+        "timingLabel",
+        "timingNote",
+        "timingStatus",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/userProfiles/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private user account and dual-role preferences (Dam Prace & Szukam Pracy)."
+    },
+    "/publicProfiles/{userId}": {
+      "schema": { "$ref": "#/entities/PublicProfile" },
+      "description": "Public worker and client summary cards without email or phone PII."
+    },
+    "/jobs/{jobId}": {
+      "schema": { "$ref": "#/entities/JobPosting" },
+      "description": "Local job postings and free-time worker availability announcements."
+    },
+    "/reviews/{reviewId}": {
+      "schema": { "$ref": "#/entities/Review" },
+      "description": "Verified 1-5 star ratings and written reviews."
+    },
+    "/notifications/{notifId}": {
+      "schema": { "$ref": "#/entities/JobNotification" },
+      "description": "Role-targeted notifications for logged-in employers and workers."
+    },
+    "/paymentEvents/{eventId}": {
+      "schema": { "$ref": "#/entities/PaymentEvent" },
+      "description": "BLIK, Polish Bank, Revolut, and SMS support & settlement records."
+    },
+    "/jobCompletions/{entryId}": {
+      "schema": { "$ref": "#/entities/JobCompletionRecord" },
+      "description": "Completed & auto-deleted job accounting records for MTC OS balance."
+    },
+    "/mtcOsAgents/{agentId}": {
+      "schema": { "$ref": "#/entities/MtcOsAgent" },
+      "description": "Admin-only MTC OS Central agents managing MTC Work."
+    },
+    "/abroadOffers/{offerId}": {
+      "schema": { "$ref": "#/entities/AbroadOffer" },
+      "description": "Normalized foreign job listings for DE, NL, SE, and NO."
+    },
+    "/abroadSyncReports/{reportId}": {
+      "schema": { "$ref": "#/entities/AbroadSyncReport" },
+      "description": "Daily morning sync summary reports for foreign job feeds."
+    },
+    "/jobChats/{jobId}": {
+      "schema": { "$ref": "#/entities/JobChatMeta" },
+      "description": "Real-time chat negotiation state for accepted or posted jobs."
+    },
+    "/jobChats/{jobId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/JobChatMessage" },
+      "description": "Real-time messages, photo attachments, price offers, and timing proposals inside a job thread."
+    }
+  }
+}

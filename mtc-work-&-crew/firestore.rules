@@ -1,0 +1,632 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 1. Default-deny catch-all
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // 2. Global Helpers
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+    function incoming() {
+      return request.resource.data;
+    }
+    function existing() {
+      return resource.data;
+    }
+    function isSignedIn() {
+      return request.auth != null;
+    }
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+    function isAdmin() {
+      return isVerifiedUser() && request.auth.token.email in ['mtcgrupa@hotmail.com', 'rec.global2@gmail.com'];
+    }
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidRole(role) {
+      return role in ['DAM_PRACE', 'SZUKAM_ZAJECIA'];
+    }
+
+    function isValidDamPraceMap(m) {
+      return m is map
+        && m.keys().hasAll(['companyOrName', 'bio', 'defaultCity', 'preferredContact'])
+        && m.keys().hasOnly(['companyOrName', 'bio', 'defaultCity', 'preferredContact'])
+        && m.companyOrName is string && m.companyOrName.size() <= 80
+        && m.bio is string && m.bio.size() <= 400
+        && m.defaultCity is string && m.defaultCity.size() <= 60
+        && m.preferredContact is string && m.preferredContact.size() <= 60;
+    }
+
+    function isValidSzukamPracyMap(m) {
+      return m is map
+        && m.keys().hasAll(['headline', 'skillsText', 'hourlyRatePln', 'availability', 'bio', 'availableNow'])
+        && m.keys().hasOnly(['headline', 'skillsText', 'hourlyRatePln', 'availability', 'bio', 'availableNow'])
+        && m.headline is string && m.headline.size() <= 120
+        && m.skillsText is string && m.skillsText.size() <= 200
+        && m.hourlyRatePln is number && m.hourlyRatePln >= 0 && m.hourlyRatePln <= 10000
+        && m.availability is string && m.availability.size() <= 80
+        && m.bio is string && m.bio.size() <= 400
+        && m.availableNow is bool;
+    }
+
+    function isValidUserProfile(data) {
+      return data.keys().hasAll([
+          'uid', 'displayName', 'email', 'photoURL', 'phone',
+          'city', 'activeRole', 'providerId', 'damPrace', 'szukamPracy',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid', 'displayName', 'email', 'photoURL', 'phone',
+          'city', 'activeRole', 'providerId', 'damPrace', 'szukamPracy',
+          'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.uid)
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80
+        && data.email is string && data.email.size() <= 160
+        && data.photoURL is string && data.photoURL.size() <= 500
+        && data.phone is string && data.phone.size() <= 24
+        && data.city is string && data.city.size() >= 1 && data.city.size() <= 60
+        && isValidRole(data.activeRole)
+        && data.providerId is string && data.providerId.size() >= 1 && data.providerId.size() <= 40
+        && isValidDamPraceMap(data.damPrace)
+        && isValidSzukamPracyMap(data.szukamPracy)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPublicProfile(data) {
+      return data.keys().hasAll([
+          'uid', 'visibility', 'displayName', 'photoURL', 'city',
+          'activeRole', 'headline', 'skillsText', 'hourlyRatePln',
+          'availability', 'availableNow', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid', 'visibility', 'displayName', 'photoURL', 'city',
+          'activeRole', 'headline', 'skillsText', 'hourlyRatePln',
+          'availability', 'availableNow', 'updatedAt'
+        ])
+        && isValidId(data.uid)
+        && data.visibility == 'PUBLIC'
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80
+        && data.photoURL is string && data.photoURL.size() <= 500
+        && data.city is string && data.city.size() >= 1 && data.city.size() <= 60
+        && isValidRole(data.activeRole)
+        && data.headline is string && data.headline.size() <= 120
+        && data.skillsText is string && data.skillsText.size() <= 200
+        && data.hourlyRatePln is number && data.hourlyRatePln >= 0 && data.hourlyRatePln <= 10000
+        && data.availability is string && data.availability.size() <= 80
+        && data.availableNow is bool
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidJob(data) {
+      return data.keys().hasAll([
+          'id', 'ownerUid', 'assigneeUid', 'visibility', 'moduleType',
+          'title', 'city', 'distanceKm', 'tag', 'whenLabel',
+          'priceLabel', 'baseAmountPln', 'blikSupportText', 'status',
+          'counterpartyName', 'counterpartyRole', 'pinBadge', 'pinColor',
+          'lat', 'lng', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'ownerUid', 'assigneeUid', 'visibility', 'moduleType',
+          'title', 'city', 'distanceKm', 'tag', 'whenLabel',
+          'priceLabel', 'baseAmountPln', 'finalizedAmountPln', 'blikSupportText', 'status',
+          'autoDeleteOnComplete', 'frozenReason',
+          'counterpartyName', 'counterpartyRole', 'pinBadge', 'pinColor',
+          'lat', 'lng', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && isValidId(data.ownerUid)
+        && data.assigneeUid is string && data.assigneeUid.size() <= 128
+        && (data.assigneeUid == '' || isValidId(data.assigneeUid))
+        && data.visibility == 'PUBLIC'
+        && isValidRole(data.moduleType)
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 120
+        && data.city is string && data.city.size() >= 1 && data.city.size() <= 60
+        && data.distanceKm is number && data.distanceKm >= 0 && data.distanceKm <= 500
+        && data.tag is string && data.tag.size() >= 1 && data.tag.size() <= 80
+        && data.whenLabel is string && data.whenLabel.size() >= 1 && data.whenLabel.size() <= 60
+        && data.priceLabel is string && data.priceLabel.size() >= 1 && data.priceLabel.size() <= 60
+        && data.baseAmountPln is number && data.baseAmountPln >= 1 && data.baseAmountPln <= 100000
+        && (!('finalizedAmountPln' in data) || (data.finalizedAmountPln is number && data.finalizedAmountPln >= 1 && data.finalizedAmountPln <= 100000))
+        && data.blikSupportText is string && data.blikSupportText.size() >= 1 && data.blikSupportText.size() <= 40
+        && data.status in ['OPEN', 'ACCEPTED', 'FROZEN', 'COMPLETED']
+        && (!('autoDeleteOnComplete' in data) || data.autoDeleteOnComplete is bool)
+        && (!('frozenReason' in data) || (data.frozenReason is string && data.frozenReason.size() <= 120))
+        && data.counterpartyName is string && data.counterpartyName.size() >= 1 && data.counterpartyName.size() <= 80
+        && data.counterpartyRole in ['Zleceniodawca', 'Wykonawca']
+        && data.pinBadge is string && data.pinBadge.size() >= 1 && data.pinBadge.size() <= 60
+        && data.pinColor in ['amber', 'blue', 'emerald']
+        && data.lat is number && data.lat >= -90 && data.lat <= 90
+        && data.lng is number && data.lng >= -180 && data.lng <= 180
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidReview(data) {
+      return data.keys().hasAll([
+          'id', 'jobId', 'jobTitle', 'partyRole', 'authorUid',
+          'authorName', 'targetName', 'rating', 'comment', 'visibility', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'jobId', 'jobTitle', 'partyRole', 'authorUid',
+          'authorName', 'targetName', 'rating', 'comment', 'visibility', 'createdAt'
+        ])
+        && isValidId(data.id)
+        && data.jobId is string && data.jobId.size() >= 1 && data.jobId.size() <= 128
+        && data.jobTitle is string && data.jobTitle.size() >= 1 && data.jobTitle.size() <= 120
+        && data.partyRole in ['WORKER_TO_CLIENT', 'CLIENT_TO_WORKER']
+        && isValidId(data.authorUid)
+        && data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 80
+        && data.targetName is string && data.targetName.size() >= 1 && data.targetName.size() <= 80
+        && data.rating is number && data.rating >= 1 && data.rating <= 5
+        && data.comment is string && data.comment.size() >= 1 && data.comment.size() <= 500
+        && data.visibility == 'PUBLIC'
+        && data.createdAt is timestamp;
+    }
+
+    function isValidNotification(data) {
+      return data.keys().hasAll([
+          'id', 'authorUid', 'recipientUid', 'targetRole', 'type',
+          'title', 'body', 'isRead', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'authorUid', 'recipientUid', 'targetRole', 'type',
+          'title', 'body', 'jobId', 'city', 'isRead', 'createdAt'
+        ])
+        && isValidId(data.id)
+        && isValidId(data.authorUid)
+        && data.recipientUid is string && data.recipientUid.size() >= 1 && data.recipientUid.size() <= 128
+        && data.targetRole in ['DAM_PRACE', 'SZUKAM_ZAJECIA', 'ALL']
+        && data.type in ['NEW_JOB', 'JOB_ACCEPTED', 'PRICE_PROPOSAL', 'JOB_FROZEN', 'JOB_COMPLETED_DELETED', 'SYSTEM']
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 120
+        && data.body is string && data.body.size() >= 1 && data.body.size() <= 300
+        && (!('jobId' in data) || (data.jobId is string && data.jobId.size() <= 128))
+        && (!('city' in data) || (data.city is string && data.city.size() <= 60))
+        && data.isRead is bool
+        && data.createdAt is timestamp;
+    }
+
+    function isValidPaymentEvent(data) {
+      return data.keys().hasAll([
+          'id', 'uid', 'payerName', 'method', 'providerLabel',
+          'amountPln', 'status', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'uid', 'payerName', 'method', 'providerLabel',
+          'amountPln', 'jobId', 'jobTitle', 'status', 'createdAt'
+        ])
+        && isValidId(data.id)
+        && isValidId(data.uid)
+        && data.payerName is string && data.payerName.size() >= 1 && data.payerName.size() <= 80
+        && data.method in ['BLIK_PHONE', 'BLIK_CODE', 'BLIK_BANK', 'BLIK_REVOLUT', 'SMS_PREMIUM']
+        && data.providerLabel is string && data.providerLabel.size() >= 1 && data.providerLabel.size() <= 80
+        && data.amountPln is number && data.amountPln >= 1 && data.amountPln <= 100000
+        && (!('jobId' in data) || (data.jobId is string && data.jobId.size() <= 128))
+        && (!('jobTitle' in data) || (data.jobTitle is string && data.jobTitle.size() <= 120))
+        && data.status in ['CONFIRMED', 'PENDING_SMS']
+        && data.createdAt is timestamp;
+    }
+
+    function isValidJobCompletion(data) {
+      return data.keys().hasAll([
+          'id', 'jobId', 'jobTitle', 'moduleType', 'amountPln',
+          'city', 'completedByUid', 'autoDeleted', 'visibility', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'jobId', 'jobTitle', 'moduleType', 'amountPln',
+          'city', 'completedByUid', 'autoDeleted', 'visibility', 'createdAt'
+        ])
+        && isValidId(data.id)
+        && isValidId(data.jobId)
+        && data.jobTitle is string && data.jobTitle.size() >= 1 && data.jobTitle.size() <= 120
+        && isValidRole(data.moduleType)
+        && data.amountPln is number && data.amountPln >= 1 && data.amountPln <= 100000
+        && data.city is string && data.city.size() >= 1 && data.city.size() <= 60
+        && isValidId(data.completedByUid)
+        && data.autoDeleted is bool
+        && data.visibility == 'PUBLIC'
+        && data.createdAt is timestamp;
+    }
+
+    function isValidMtcOsAgent(data) {
+      return data.keys().hasAll([
+          'id', 'name', 'scope', 'status', 'mode',
+          'tasksHandled', 'description', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'name', 'scope', 'status', 'mode',
+          'tasksHandled', 'description', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 80
+        && data.scope in ['DAM_PRACE', 'SZUKAM_ZAJECIA', 'PLATNOSCI', 'MODERACJA', 'POWIADOMIENIA']
+        && data.status in ['ACTIVE', 'PAUSED']
+        && data.mode in ['AUTO', 'SUPERVISED']
+        && data.tasksHandled is number && data.tasksHandled >= 0 && data.tasksHandled <= 10000000
+        && data.description is string && data.description.size() <= 240
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAbroadOffer(data) {
+      return data.keys().hasAll([
+          'id', 'title', 'country_code', 'location', 'salary_raw',
+          'currency', 'source_label', 'source_url', 'updated_at',
+          'is_active', 'visibility', 'syncedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'title', 'country_code', 'location', 'salary_raw',
+          'currency', 'source_label', 'source_url', 'updated_at',
+          'is_active', 'visibility', 'syncedAt'
+        ])
+        && isValidId(data.id)
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 140
+        && data.country_code in ['DE', 'NL', 'SE', 'NO']
+        && data.location is string && data.location.size() >= 1 && data.location.size() <= 80
+        && data.salary_raw is string && data.salary_raw.size() >= 1 && data.salary_raw.size() <= 80
+        && data.currency in ['EUR', 'SEK', 'NOK']
+        && data.source_label is string && data.source_label.size() >= 1 && data.source_label.size() <= 80
+        && data.source_url is string && data.source_url.size() >= 1 && data.source_url.size() <= 500
+        && data.updated_at is string && data.updated_at.size() >= 1 && data.updated_at.size() <= 60
+        && data.is_active is bool
+        && data.visibility == 'PUBLIC'
+        && data.syncedAt is timestamp;
+    }
+
+    function isValidAbroadSyncReport(data) {
+      return data.keys().hasAll([
+          'id', 'sync_mode', 'schedule_label', 'warsaw_date', 'updated_at',
+          'active_de', 'active_nl', 'active_se', 'active_no', 'total_active',
+          'added_today', 'deactivated_or_removed', 'skipped_domestic_or_local',
+          'visibility', 'syncedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'sync_mode', 'schedule_label', 'warsaw_date', 'updated_at',
+          'active_de', 'active_nl', 'active_se', 'active_no', 'total_active',
+          'added_today', 'deactivated_or_removed', 'skipped_domestic_or_local',
+          'visibility', 'syncedAt'
+        ])
+        && isValidId(data.id)
+        && data.sync_mode == 'FOREIGN_ONLY_DE_NL_SE_NO'
+        && data.schedule_label is string && data.schedule_label.size() >= 1 && data.schedule_label.size() <= 80
+        && data.warsaw_date is string && data.warsaw_date.size() >= 1 && data.warsaw_date.size() <= 20
+        && data.updated_at is string && data.updated_at.size() >= 1 && data.updated_at.size() <= 60
+        && data.active_de is number && data.active_de >= 0 && data.active_de <= 100000
+        && data.active_nl is number && data.active_nl >= 0 && data.active_nl <= 100000
+        && data.active_se is number && data.active_se >= 0 && data.active_se <= 100000
+        && data.active_no is number && data.active_no >= 0 && data.active_no <= 100000
+        && data.total_active is number && data.total_active >= 0 && data.total_active <= 400000
+        && data.added_today is number && data.added_today >= 0 && data.added_today <= 400000
+        && data.deactivated_or_removed is number && data.deactivated_or_removed >= 0 && data.deactivated_or_removed <= 400000
+        && data.skipped_domestic_or_local is number && data.skipped_domestic_or_local >= 0 && data.skipped_domestic_or_local <= 400000
+        && data.visibility == 'PUBLIC'
+        && data.syncedAt is timestamp;
+    }
+
+    function isValidJobChatMeta(data) {
+      return data.keys().hasAll([
+          'jobId', 'ownerUid', 'assigneeUid', 'negotiationStatus',
+          'agreedAmountPln', 'timingStatus', 'agreedTimingLabel', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'jobId', 'ownerUid', 'assigneeUid', 'negotiationStatus',
+          'agreedAmountPln', 'timingStatus', 'agreedTimingLabel', 'updatedAt'
+        ])
+        && isValidId(data.jobId)
+        && data.ownerUid is string && data.ownerUid.size() <= 128
+        && (data.ownerUid == '' || isValidId(data.ownerUid))
+        && data.assigneeUid is string && data.assigneeUid.size() <= 128
+        && (data.assigneeUid == '' || isValidId(data.assigneeUid))
+        && data.negotiationStatus in ['NEGOTIATING', 'FINALIZED']
+        && data.agreedAmountPln is number && data.agreedAmountPln >= 0 && data.agreedAmountPln <= 100000
+        && data.timingStatus in ['NEGOTIATING', 'FINALIZED']
+        && data.agreedTimingLabel is string && data.agreedTimingLabel.size() <= 80
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidJobChatMessage(data) {
+      return data.keys().hasAll([
+          'id', 'jobId', 'senderUid', 'senderName', 'senderRole',
+          'text', 'imageUrl', 'imageCaption',
+          'proposalAmountPln', 'proposalNote', 'proposalStatus',
+          'timingLabel', 'timingNote', 'timingStatus', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'jobId', 'senderUid', 'senderName', 'senderRole',
+          'text', 'imageUrl', 'imageCaption',
+          'proposalAmountPln', 'proposalNote', 'proposalStatus',
+          'timingLabel', 'timingNote', 'timingStatus', 'createdAt'
+        ])
+        && isValidId(data.id)
+        && isValidId(data.jobId)
+        && isValidId(data.senderUid)
+        && data.senderName is string && data.senderName.size() >= 1 && data.senderName.size() <= 80
+        && data.senderRole in ['USER', 'SYSTEM']
+        && data.text is string && data.text.size() <= 1000
+        && data.imageUrl is string && data.imageUrl.size() <= 350000
+        && data.imageCaption is string && data.imageCaption.size() <= 120
+        && data.proposalAmountPln is number && data.proposalAmountPln >= 0 && data.proposalAmountPln <= 100000
+        && data.proposalNote is string && data.proposalNote.size() <= 200
+        && data.proposalStatus in ['NONE', 'PENDING', 'ACCEPTED', 'COUNTERED']
+        && data.timingLabel is string && data.timingLabel.size() <= 80
+        && data.timingNote is string && data.timingNote.size() <= 200
+        && data.timingStatus in ['NONE', 'PENDING', 'ACCEPTED', 'COUNTERED']
+        && data.createdAt is timestamp;
+    }
+
+    // Connectivity test doc
+    match /test/{docId} {
+      allow get: if isSignedIn() && isValidId(docId);
+      allow list, write: if false;
+    }
+
+    // Private user profiles (PII isolated strictly to owner or Admin)
+    match /userProfiles/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isVerifiedUser()
+        && isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming())
+        && incoming().uid == userId
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidId(userId)
+        && (isOwner(userId) || isAdmin())
+        && isValidUserProfile(incoming())
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'displayName', 'email', 'photoURL', 'phone', 'city',
+          'activeRole', 'providerId', 'damPrace', 'szukamPracy', 'updatedAt'
+        ]);
+      allow delete: if false;
+    }
+
+    // Public showcase cards (no PII)
+    match /publicProfiles/{userId} {
+      allow get: if isValidId(userId) && existing().visibility == 'PUBLIC';
+      allow list: if resource.data.visibility == 'PUBLIC';
+      allow create: if isVerifiedUser()
+        && isValidId(userId)
+        && isOwner(userId)
+        && isValidPublicProfile(incoming())
+        && incoming().uid == userId
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidId(userId)
+        && (isOwner(userId) || isAdmin())
+        && isValidPublicProfile(incoming())
+        && incoming().uid == existing().uid
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'displayName', 'photoURL', 'city', 'activeRole',
+          'headline', 'skillsText', 'hourlyRatePln', 'availability', 'availableNow', 'updatedAt'
+        ]);
+      allow delete: if false;
+    }
+
+    // Job & Free-Time Listings (with FROZEN and auto-delete lifecycle)
+    match /jobs/{jobId} {
+      allow get: if isValidId(jobId) && existing().visibility == 'PUBLIC';
+      allow list: if resource.data.visibility == 'PUBLIC';
+      allow create: if isVerifiedUser()
+        && isValidId(jobId)
+        && isValidJob(incoming())
+        && incoming().id == jobId
+        && incoming().ownerUid == request.auth.uid
+        && incoming().assigneeUid == ''
+        && incoming().status == 'OPEN'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidId(jobId)
+        && isValidJob(incoming())
+        && existing().status != 'COMPLETED'
+        && incoming().id == existing().id
+        && incoming().ownerUid == existing().ownerUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (
+            existing().status == 'OPEN'
+            && incoming().status == 'ACCEPTED'
+            && request.auth.uid != existing().ownerUid
+            && incoming().assigneeUid == request.auth.uid
+            && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'assigneeUid', 'updatedAt'])
+          )
+          ||
+          (
+            (request.auth.uid == existing().ownerUid || request.auth.uid == existing().assigneeUid || isAdmin())
+            && incoming().assigneeUid == existing().assigneeUid
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'status', 'finalizedAmountPln', 'priceLabel', 'pinBadge',
+              'frozenReason', 'autoDeleteOnComplete', 'updatedAt'
+            ])
+          )
+        );
+      allow delete: if isValidId(jobId) && (
+        isAdmin()
+        || (
+          isVerifiedUser()
+          && (request.auth.uid == existing().ownerUid || request.auth.uid == existing().assigneeUid)
+          && existing().status in ['OPEN', 'FROZEN', 'COMPLETED']
+        )
+      );
+    }
+
+    // Verified Reviews
+    match /reviews/{reviewId} {
+      allow get: if isValidId(reviewId) && existing().visibility == 'PUBLIC';
+      allow list: if resource.data.visibility == 'PUBLIC';
+      allow create: if isVerifiedUser()
+        && isValidId(reviewId)
+        && isValidReview(incoming())
+        && incoming().id == reviewId
+        && incoming().authorUid == request.auth.uid
+        && incoming().createdAt == request.time;
+      allow update, delete: if false;
+    }
+
+    // Role-targeted Notifications for logged-in employers and workers
+    match /notifications/{notifId} {
+      allow get: if isVerifiedUser()
+        && isValidId(notifId)
+        && (existing().recipientUid == request.auth.uid || existing().recipientUid == 'ALL' || isAdmin());
+      allow list: if isVerifiedUser()
+        && (resource.data.recipientUid == request.auth.uid || resource.data.recipientUid == 'ALL' || isAdmin());
+      allow create: if isVerifiedUser()
+        && isValidId(notifId)
+        && isValidNotification(incoming())
+        && incoming().id == notifId
+        && incoming().authorUid == request.auth.uid
+        && incoming().createdAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidId(notifId)
+        && isValidNotification(incoming())
+        && (existing().recipientUid == request.auth.uid || isAdmin())
+        && incoming().id == existing().id
+        && incoming().authorUid == existing().authorUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly(['isRead']);
+      allow delete: if isVerifiedUser()
+        && isValidId(notifId)
+        && (existing().recipientUid == request.auth.uid || existing().authorUid == request.auth.uid || isAdmin());
+    }
+
+    // Payment & Support Events (BLIK, Polish Banks, Revolut, SMS)
+    match /paymentEvents/{eventId} {
+      allow get: if isValidId(eventId)
+        && (isAdmin() || (isVerifiedUser() && existing().uid == request.auth.uid));
+      allow list: if isAdmin() || (isVerifiedUser() && resource.data.uid == request.auth.uid);
+      allow create: if isVerifiedUser()
+        && isValidId(eventId)
+        && isValidPaymentEvent(incoming())
+        && incoming().id == eventId
+        && incoming().uid == request.auth.uid
+        && incoming().createdAt == request.time;
+      allow update, delete: if isAdmin();
+    }
+
+    // Completed & Auto-Deleted Job Accounting Records
+    match /jobCompletions/{entryId} {
+      allow get: if isValidId(entryId) && existing().visibility == 'PUBLIC';
+      allow list: if resource.data.visibility == 'PUBLIC';
+      allow create: if isVerifiedUser()
+        && isValidId(entryId)
+        && isValidJobCompletion(incoming())
+        && incoming().id == entryId
+        && incoming().completedByUid == request.auth.uid
+        && incoming().createdAt == request.time;
+      allow update, delete: if isAdmin();
+    }
+
+    // MTC OS Central Agent Control (Admin mtcgrupa@hotmail.com only)
+    match /mtcOsAgents/{agentId} {
+      allow get: if isAdmin() && isValidId(agentId);
+      allow list: if isAdmin();
+      allow create: if isAdmin()
+        && isValidId(agentId)
+        && isValidMtcOsAgent(incoming())
+        && incoming().id == agentId
+        && incoming().updatedAt == request.time;
+      allow update: if isAdmin()
+        && isValidId(agentId)
+        && isValidMtcOsAgent(incoming())
+        && incoming().id == existing().id
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'name', 'scope', 'status', 'mode', 'tasksHandled', 'description', 'updatedAt'
+        ]);
+      allow delete: if isAdmin() && isValidId(agentId);
+    }
+
+    // Foreign-only normalized job listings (DE, NL, SE, NO)
+    match /abroadOffers/{offerId} {
+      allow get: if isValidId(offerId) && existing().visibility == 'PUBLIC';
+      allow list: if resource.data.visibility == 'PUBLIC';
+      allow create, update: if isAdmin()
+        && isValidId(offerId)
+        && isValidAbroadOffer(incoming())
+        && incoming().id == offerId
+        && incoming().syncedAt == request.time;
+      allow delete: if isAdmin() && isValidId(offerId);
+    }
+
+    // Morning 07:00 CET/CEST foreign job sync reports
+    match /abroadSyncReports/{reportId} {
+      allow get: if isValidId(reportId) && existing().visibility == 'PUBLIC';
+      allow list: if resource.data.visibility == 'PUBLIC';
+      allow create, update: if isAdmin()
+        && isValidId(reportId)
+        && isValidAbroadSyncReport(incoming())
+        && incoming().id == reportId
+        && incoming().syncedAt == request.time;
+      allow delete: if isAdmin() && isValidId(reportId);
+    }
+
+    // Real-time job chat threads (price negotiation, photo sharing, timing finalization)
+    match /jobChats/{jobId} {
+      allow get: if isVerifiedUser()
+        && isValidId(jobId)
+        && (isAdmin() || existing().ownerUid == '' || existing().ownerUid == request.auth.uid || existing().assigneeUid == request.auth.uid);
+      allow list: if isAdmin();
+      allow create: if isVerifiedUser()
+        && isValidId(jobId)
+        && isValidJobChatMeta(incoming())
+        && incoming().jobId == jobId
+        && (incoming().ownerUid == request.auth.uid || incoming().assigneeUid == request.auth.uid)
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidId(jobId)
+        && isValidJobChatMeta(incoming())
+        && incoming().jobId == existing().jobId
+        && (isAdmin() || existing().ownerUid == '' || existing().ownerUid == request.auth.uid || existing().assigneeUid == request.auth.uid)
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'assigneeUid', 'negotiationStatus', 'agreedAmountPln',
+          'timingStatus', 'agreedTimingLabel', 'updatedAt'
+        ]);
+      allow delete: if isAdmin() && isValidId(jobId);
+
+      match /messages/{messageId} {
+        allow get, list: if isVerifiedUser()
+          && isValidId(jobId)
+          && isValidId(messageId)
+          && (
+            isAdmin()
+            || resource.data.senderUid == request.auth.uid
+            || get(/databases/$(database)/documents/jobChats/$(jobId)).data.ownerUid == request.auth.uid
+            || get(/databases/$(database)/documents/jobChats/$(jobId)).data.assigneeUid == request.auth.uid
+            || get(/databases/$(database)/documents/jobChats/$(jobId)).data.ownerUid == ''
+          );
+        allow create: if isVerifiedUser()
+          && isValidId(jobId)
+          && isValidId(messageId)
+          && isValidJobChatMessage(incoming())
+          && incoming().id == messageId
+          && incoming().jobId == jobId
+          && incoming().senderUid == request.auth.uid
+          && incoming().createdAt == request.time;
+        allow update: if isVerifiedUser()
+          && isValidId(jobId)
+          && isValidId(messageId)
+          && isValidJobChatMessage(incoming())
+          && incoming().id == existing().id
+          && incoming().jobId == existing().jobId
+          && incoming().senderUid == existing().senderUid
+          && incoming().createdAt == existing().createdAt
+          && incoming().diff(existing()).affectedKeys().hasOnly(['proposalStatus', 'timingStatus']);
+        allow delete: if isAdmin() && isValidId(jobId) && isValidId(messageId);
+      }
+    }
+  }
+}

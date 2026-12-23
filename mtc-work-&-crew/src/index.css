@@ -1,0 +1,75 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@layer base {
+  body {
+    font-family: 'Plus Jakarta Sans', system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+    background-color: #e2e8f0;
+    color: #0f172a;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  html.dark body {
+    background-color: #030816;
+    background-image:
+      radial-gradient(1px 1px at 14% 12%, rgba(255, 255, 255, 0.9), transparent),
+      radial-gradient(1.5px 1.5px at 78% 8%, rgba(165, 243, 252, 0.85), transparent),
+      radial-gradient(1px 1px at 36% 26%, rgba(253, 230, 138, 0.8), transparent),
+      radial-gradient(1px 1px at 88% 34%, rgba(255, 255, 255, 0.75), transparent),
+      radial-gradient(1.5px 1.5px at 22% 58%, rgba(125, 211, 252, 0.75), transparent),
+      radial-gradient(1px 1px at 66% 72%, rgba(255, 255, 255, 0.7), transparent),
+      radial-gradient(1px 1px at 44% 88%, rgba(253, 230, 138, 0.65), transparent),
+      radial-gradient(circle at 18% 12%, rgba(34, 211, 238, 0.2), transparent 36%),
+      radial-gradient(circle at 82% 24%, rgba(251, 191, 36, 0.13), transparent 34%),
+      radial-gradient(circle at 52% 80%, rgba(56, 189, 248, 0.18), transparent 44%),
+      radial-gradient(circle at 80% 90%, rgba(129, 140, 248, 0.14), transparent 36%);
+    background-attachment: fixed;
+    color: #f8fafc;
+  }
+
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+
+  .no-scrollbar {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+  }
+}
+
+/* Custom luminous cosmic range slider matching reference orbital bar */
+.cosmic-orbital-range {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 6px;
+  border-radius: 9999px;
+  background: linear-gradient(90deg, rgba(251, 191, 36, 0.5) 0%, rgba(34, 211, 238, 0.9) 50%, rgba(56, 189, 248, 0.35) 100%);
+  box-shadow: 0 0 14px rgba(34, 211, 238, 0.55);
+  outline: none;
+}
+
+.cosmic-orbital-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 16px;
+  height: 16px;
+  border-radius: 9999px;
+  background: #e0f2fe;
+  border: 2px solid #22d3ee;
+  box-shadow: 0 0 14px rgba(34, 211, 238, 0.95);
+  cursor: pointer;
+}
+
+.cosmic-orbital-range::-moz-range-thumb {
+  width: 16px;
+  height: 16px;
+  border-radius: 9999px;
+  background: #e0f2fe;
+  border: 2px solid #22d3ee;
+  box-shadow: 0 0 14px rgba(34, 211, 238, 0.95);
+  cursor: pointer;
+}
