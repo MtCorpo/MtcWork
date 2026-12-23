@@ -481,6 +481,7 @@ export const JobsMap: React.FC<JobsMapProps> = ({
           const distance = userLocation
             ? haversineDistanceKm(userLocation, { lat: courier.lat, lng: courier.lng })
             : undefined;
+          if (typeof distance === 'number' && distance > 25) continue;
           raw.push({
             id: `live-courier-${courier.uid}`,
             kind: 'WORKER',
@@ -584,12 +585,17 @@ export const JobsMap: React.FC<JobsMapProps> = ({
     const spread: UnifiedPin[] = [];
     for (const group of buckets.values()) {
       group.forEach((pin, idx) => {
+        // Never offset live courier coordinates: the marker must stay at the shared approximate position.
+        if (pin.courier) {
+          spread.push(pin);
+          return;
+        }
         const pos = getDisplayOffset(pin.lat, pin.lng, idx, group.length);
         spread.push({ ...pin, lat: pos.lat, lng: pos.lng });
       });
     }
     return spread;
-  }, [jobs, abroadOffers, activeModule, activePillar, catalogItems, liveCouriers, userLocation, countryFilter, countryFilter, userLocation]);
+  }, [jobs, abroadOffers, activeModule, activePillar, catalogItems, liveCouriers, userLocation, countryFilter]);
 
   const matchingCities = useMemo(() => {
     const q = cityQuery.trim().toLowerCase();
@@ -730,6 +736,7 @@ export const JobsMap: React.FC<JobsMapProps> = ({
               defaultZoom={initialFocus?.zoom ?? (countryFilter === 'PL' ? 7 : 6)}
               gestureHandling="greedy"
               mapTypeControl={true}
+              mapTypeId="hybrid"
               streetViewControl={true}
               fullscreenControl={false}
               internalUsageAttributionIds={['gmp_mcp_codeassist_v1_aistudio']}
