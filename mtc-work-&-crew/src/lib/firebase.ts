@@ -434,14 +434,19 @@ export function subscribeToCourierPresence(
   onUpdate: (couriers: CourierPresence[]) => void,
   onError?: (error: Error) => void
 ): () => void {
+  // A small time buffer lets Firestore prove the query is stricter than request.time.
   const activeQuery = query(
     collection(db, 'courierPresence'),
     where('active', '==', true),
-    where('expiresAt', '>', Timestamp.now()),
+    where('expiresAt', '>', Timestamp.fromMillis(Date.now() + 5000)),
     limit(100)
   );
-  return onSnapshot(activeQuery, (snap) => {
-    const couriers = snap.docs.map((d) => {
+  let latest: CourierPresence[] = [];
+  const publishFreshOnly = () => {
+    onUpdate(latest.filter((c) => c.expiresAtMs > Date.now()));
+  };
+  const unsubscribe = onSnapshot(activeQuery, (snap) => {
+    latest = snap.docs.map((d) => {
       const data = d.data();
       const expiresAt = data.expiresAt as { toMillis?: () => number } | undefined;
       return {
@@ -452,9 +457,14 @@ export function subscribeToCourierPresence(
         lng: Number(data.lng),
         expiresAtMs: expiresAt?.toMillis?.() ?? 0,
       };
-    }).filter((c) => Number.isFinite(c.lat) && Number.isFinite(c.lng) && c.expiresAtMs > Date.now());
-    onUpdate(couriers);
+    }).filter((c) => Number.isFinite(c.lat) && Number.isFinite(c.lng));
+    publishFreshOnly();
   }, (error) => onError?.(error));
+  const expiryTimer = setInterval(publishFreshOnly, 10000);
+  return () => {
+    unsubscribe();
+    clearInterval(expiryTimer);
+  };
 }
 
 export async function fetchPublicProfilesFromFirestore(): Promise<PublicProfileSummary[]> {
