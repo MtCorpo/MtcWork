@@ -466,7 +466,6 @@ service cloud.firestore {
     // Live courier availability: approximate coordinates, opt-in, short-lived, verified users only.
     match /courierPresence/{userId} {
       allow get, list: if isVerifiedUser()
-        && existing().active == true
         && existing().expiresAt > request.time;
       allow create, update: if isVerifiedUser()
         && isOwner(userId)
