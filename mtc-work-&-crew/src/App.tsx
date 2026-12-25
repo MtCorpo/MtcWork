@@ -23,7 +23,7 @@ import {
   Share2,
   SlidersHorizontal,
   Globe,
-  MoreHorizontal,
+  MoreVertical,
   Cpu,
   Bell,
   Languages,
@@ -3015,6 +3015,39 @@ export default function App() {
         )}
 
         {/* TOP BAR */}
+        {bottomTab === 'MAP_JOBS' && (
+          <section aria-label="Globalny wybór kraju i regionu" className="mx-3.5 mt-2 mb-2 rounded-2xl border border-cyan-300/25 bg-gradient-to-r from-slate-950 via-[#071b35] to-slate-950 p-2 shadow-[0_8px_28px_rgba(2,8,23,0.35)]">
+            <div className="mb-1.5 flex items-center justify-between px-1">
+              <span className="text-[9px] font-black uppercase tracking-[0.2em] text-cyan-200/75">MTC WORLD • REGIONY</span>
+              <span className="text-[9px] font-semibold text-slate-400">Wybierz obszar</span>
+            </div>
+            <div className="flex items-stretch gap-1.5 overflow-x-auto no-scrollbar">
+              {WORLD_COUNTRY_OPTIONS.map((item) => {
+                const active = globeCountryFocus === item.code;
+                return (
+                  <button
+                    key={item.code}
+                    type="button"
+                    onClick={() => {
+                      setGlobeCountryFocus(item.code);
+                      setSelectedPinJobId(null);
+                      setCarouselIdx(0);
+                    }}
+                    aria-pressed={active}
+                    className={`relative flex min-w-[76px] shrink-0 flex-col items-center justify-center gap-1 rounded-xl border px-2.5 py-2 text-[10px] font-extrabold transition duration-200 ${active
+                      ? 'border-cyan-300 bg-gradient-to-b from-cyan-300/25 to-blue-500/20 text-white shadow-[0_0_16px_rgba(34,211,238,0.28)]'
+                      : 'border-white/10 bg-white/[0.045] text-slate-300 hover:border-cyan-300/45 hover:bg-cyan-300/10'
+                    }`}
+                  >
+                    {active && <span className="absolute inset-x-3 top-0 h-px bg-cyan-200 shadow-[0_0_8px_rgba(34,211,238,0.9)]" />}
+                    {item.flag ? <CountryFlag code={item.flag} className="h-3 w-5 object-cover" /> : <Globe className="h-4 w-4 text-cyan-300" />}
+                    <span className="max-w-[72px] truncate">{item.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </section>
+        )}
         {/* TOAST NOTIFICATION */}
         {toastMessage && (
           <div className="mx-3.5 mt-2 bg-slate-900 text-white text-xs px-3 py-2.5 rounded-xl shadow-md flex items-center justify-between gap-2">
@@ -3034,39 +3067,6 @@ export default function App() {
         <main className="flex-1 px-3.5 pt-2.5 pb-6 space-y-3">
           {bottomTab === 'MAP_JOBS' && (
             <>
-              {/* HORIZONTAL GLOBAL COUNTRY & ATTRACTIONS PILL BAR (1:1 match with attached graphic!) */}
-              <section
-                aria-label="Wybór regionu / kraju na globusie"
-                className="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5"
-              >
-                {WORLD_COUNTRY_OPTIONS.map((item) => {
-                  const active = globeCountryFocus === item.code;
-                  return (
-                    <button
-                      key={item.code}
-                      type="button"
-                      onClick={() => {
-                        setGlobeCountryFocus(item.code);
-                        setSelectedPinJobId(null);
-                        setCarouselIdx(0);
-                      }}
-                      className={`px-3 py-1.5 rounded-full border text-[11px] font-extrabold whitespace-nowrap inline-flex items-center gap-1.5 shrink-0 cursor-pointer transition ${
-                        active
-                          ? 'bg-gradient-to-r from-cyan-400/25 to-sky-500/25 dark:bg-[#112d52] border-cyan-400 text-slate-900 dark:text-white shadow-[0_0_14px_rgba(34,211,238,0.4)]'
-                          : 'bg-slate-100 dark:bg-[#09152b]/90 border-slate-300 dark:border-cyan-400/25 text-slate-700 dark:text-slate-200 hover:border-cyan-400/60'
-                      }`}
-                    >
-                      {item.flag ? (
-                        <CountryFlag code={item.flag} className="w-4 h-2.5 shrink-0" />
-                      ) : (
-                        <Globe className="w-3.5 h-3.5 text-cyan-500 dark:text-cyan-400 shrink-0" />
-                      )}
-                      <span>{item.label}</span>
-                    </button>
-                  );
-                })}
-              </section>
-
               {/* HERO INTERACTIVE 3D EARTH GLOBE (1:1 reference) OR GOOGLE LIVE MAPS + CITY SEARCH */}
               {mapViewMode === 'GLOBE' ? (
                 <WorldGlobe3D
@@ -3949,13 +3949,7 @@ export default function App() {
                     <strong className="text-xs text-slate-900 dark:text-slate-50 truncate">
                       🛠️ Panel Admina — {firebaseUser?.email || userProfile?.email}
                     </strong>
-                    <button
-                      type="button"
-                      onClick={() => void handleSignOut()}
-                      className="px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#1c2c47] text-slate-800 dark:text-slate-100 text-[11px] font-bold cursor-pointer shrink-0"
-                    >
-                      Wyloguj
-                    </button>
+
                   </div>
 
                   <div className="space-y-2">
@@ -4732,8 +4726,8 @@ export default function App() {
             <button type="button" onClick={() => { setBottomTab('LEGAL_SHIELD'); setIsQuickMenuOpen(false); }} className={`flex flex-col items-center gap-0.5 py-1 transition cursor-pointer ${bottomTab === 'LEGAL_SHIELD' ? 'text-[#0284c7] dark:text-cyan-300 font-extrabold' : 'text-slate-500 dark:text-slate-400 hover:text-cyan-200'}`}>
               <Shield className="w-4 h-4" /><span>{ui.tabLegal}</span>
             </button>
-            <button type="button" onClick={() => setIsQuickMenuOpen((prev) => !prev)} aria-expanded={isQuickMenuOpen} aria-label="Więcej ustawień i konto" className={`flex flex-col items-center gap-0.5 py-1 transition cursor-pointer ${isQuickMenuOpen || bottomTab === 'PROFILE' || bottomTab === 'MTC_OS' ? 'text-[#0284c7] dark:text-cyan-300 font-extrabold' : 'text-slate-500 dark:text-slate-400 hover:text-cyan-200'}`}>
-              <MoreHorizontal className="w-5 h-5" /><span>Więcej</span>
+            <button type="button" onClick={() => setIsQuickMenuOpen((prev) => !prev)} aria-expanded={isQuickMenuOpen} aria-label="Menu główne, konto i ustawienia" className={`flex flex-col items-center gap-0.5 py-1 transition cursor-pointer ${isQuickMenuOpen || bottomTab === 'PROFILE' || bottomTab === 'MTC_OS' ? 'text-[#0284c7] dark:text-cyan-300 font-extrabold' : 'text-slate-500 dark:text-slate-400 hover:text-cyan-200'}`}>
+              <MoreVertical className="w-5 h-5" /><span>Menu</span>
             </button>
           </nav>
 
