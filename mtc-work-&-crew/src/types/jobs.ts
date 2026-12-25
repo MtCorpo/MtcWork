@@ -1,7 +1,7 @@
 import type { GigMode } from '../lib/gigRules';
 
 export type AnnouncementModule = 'DAM_PRACE' | 'SZUKAM_ZAJECIA';
-export type BottomTab = 'MAP_JOBS' | 'POST_AD' | 'PUP' | 'LEGAL_SHIELD' | 'PROFILE' | 'MTC_OS';
+export type BottomTab = 'MAP_JOBS' | 'POST_AD' | 'LEGAL_SHIELD' | 'PROFILE' | 'MTC_OS';
 export type AppLanguage = 'pl' | 'en' | 'de' | 'fr' | 'nl' | 'se' | 'no';
 
 export type JobStatus = 'OPEN' | 'ACCEPTED' | 'FROZEN' | 'COMPLETED';
