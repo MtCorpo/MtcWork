@@ -24,6 +24,7 @@ import {
   SlidersHorizontal,
   Globe,
   MoreHorizontal,
+  Cpu,
   Bell,
   Languages,
   LogIn,
@@ -74,7 +75,7 @@ import {
   UserProfileDoc,
   CourierPresence,
 } from './types/jobs';
-import { UI_DICT } from './lib/i18n';
+import { UI_DICT, haversineDistanceKm } from './lib/i18n';
 import {
   auth,
   createJobCompletionInFirestore,
@@ -2783,17 +2784,21 @@ export default function App() {
     return base;
   }, [jobs, activeModule]);
 
-  const mapVisibleJobs = useMemo(
-    () =>
-      moduleJobs.filter((j) => {
-        if (j.status === 'FROZEN' || j.status === 'COMPLETED') return false;
-        if (globeCountryFocus === 'ALL') return true;
-        const wc = (j as JobItem & { worldCountry?: Exclude<WorldCountryCode, 'ALL'> }).worldCountry;
-        const cCode = wc || j.countryCode || 'PL';
-        return cCode === globeCountryFocus;
-      }),
-    [moduleJobs, globeCountryFocus]
-  );
+  const mapVisibleJobs = useMemo(() => {
+    const visible = moduleJobs.filter((j) => {
+      if (j.status === 'FROZEN' || j.status === 'COMPLETED') return false;
+      if (globeCountryFocus === 'ALL') return true;
+      const wc = (j as JobItem & { worldCountry?: Exclude<WorldCountryCode, 'ALL'> }).worldCountry;
+      const cCode = wc || j.countryCode || 'PL';
+      return cCode === globeCountryFocus;
+    });
+    return [...visible].sort((a, b) => {
+      if (userLocation) {
+        return haversineDistanceKm(userLocation, a) - haversineDistanceKm(userLocation, b);
+      }
+      return (a.distanceKm ?? Number.MAX_SAFE_INTEGER) - (b.distanceKm ?? Number.MAX_SAFE_INTEGER);
+    });
+  }, [moduleJobs, globeCountryFocus, userLocation]);
 
   const filteredCatalogItems = useMemo(() => {
     if (activePillar === 'ZLECENIA') return [];
@@ -2832,7 +2837,7 @@ export default function App() {
   const filteredJobs = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     const minRateNum = Number(minRateFilter) || 0;
-    return moduleJobs.filter((j) => {
+    const filtered = moduleJobs.filter((j) => {
       // Strictly filter out international staffing agencies, factories, multi-week contracts
       if (!checkDirectMicroGigAllowed(`${j.title} ${j.tag} ${j.counterpartyName}`).allowed) {
         return false;
@@ -2897,6 +2902,12 @@ export default function App() {
         j.counterpartyName.toLowerCase().includes(q)
       );
     });
+    return [...filtered].sort((a, b) => {
+      if (userLocation) {
+        return haversineDistanceKm(userLocation, a) - haversineDistanceKm(userLocation, b);
+      }
+      return (a.distanceKm ?? Number.MAX_SAFE_INTEGER) - (b.distanceKm ?? Number.MAX_SAFE_INTEGER);
+    });
   }, [
     moduleJobs,
     searchQuery,
@@ -2907,6 +2918,7 @@ export default function App() {
     globeCountryFocus,
     showSavedOnly,
     savedGlobalIds,
+    userLocation,
   ]);
 
   const carouselSlides = useMemo<CarouselOfferSlide[]>(() => {
