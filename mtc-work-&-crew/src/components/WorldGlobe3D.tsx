@@ -1283,7 +1283,7 @@ export const WorldGlobe3D: React.FC<WorldGlobe3DProps> = ({
     return () => {
       disposed = true;
       ro.disconnect();
-      renderer.domElement.removeEventListener('wheel', onWheel);
+      controls.removeEventListener('change', onCameraChange);
       cancelAnimationFrame(frameId);
       clearTimeout(frameId);
       controls.dispose();
