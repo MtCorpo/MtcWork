@@ -18,12 +18,19 @@ import {
   Star,
   CheckCircle2,
   Snowflake,
-  Landmark,
   Bot,
   Sparkles,
   Share2,
   SlidersHorizontal,
   Globe,
+  MoreHorizontal,
+  Cpu,
+  Bell,
+  Languages,
+  LogIn,
+  LogOut,
+  Moon,
+  Sun,
 } from 'lucide-react';
 import { onAuthStateChanged, User as FirebaseUser } from 'firebase/auth';
 import {
@@ -61,8 +68,6 @@ import {
   PayoutMode,
   PostingQuotaState,
   PublicProfileSummary,
-  PupJobOffer,
-  PupSyncReport,
   ReviewItem,
   SettlementMode,
   SocialAuthProviderId,
@@ -70,7 +75,7 @@ import {
   UserProfileDoc,
   CourierPresence,
 } from './types/jobs';
-import { UI_DICT } from './lib/i18n';
+import { UI_DICT, haversineDistanceKm } from './lib/i18n';
 import {
   auth,
   createJobCompletionInFirestore,
@@ -110,7 +115,6 @@ import {
   updateChatProposalStatusInFirestore,
   updateJobInFirestore,
 } from './lib/firebase';
-import { TopBar } from './components/TopBar';
 import { BlikBanner } from './components/BlikBanner';
 import { BlikPaymentModal } from './components/BlikPaymentPanel';
 import { JobsMap } from './components/JobsMap';
@@ -124,7 +128,6 @@ import { NotificationsModal } from './components/NotificationsModal';
 import { MtcOsCentralView } from './components/MtcOsCentralView';
 import { AbroadModule } from './components/AbroadModule';
 import { ContactOfferModal } from './components/ContactOfferModal';
-import { PupModule } from './components/PupModule';
 import { LandingGate } from './components/LandingGate';
 import { FacebookPublishManager } from './components/FacebookPublishManager';
 import { GlobalQuotaPackagesPanel } from './components/GlobalQuotaPackagesPanel';
@@ -249,6 +252,7 @@ export default function App() {
 
   const [activeModule, setActiveModule] = useState<AnnouncementModule>('DAM_PRACE');
   const [bottomTab, setBottomTab] = useState<BottomTab>('MAP_JOBS');
+  const [isQuickMenuOpen, setIsQuickMenuOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [isSearchDrawerOpen, setIsSearchDrawerOpen] = useState(false);
   const [voivodeshipFilter, setVoivodeshipFilter] = useState<'ALL' | 'małopolskie' | 'śląskie'>('ALL');
@@ -370,11 +374,6 @@ export default function App() {
   const [abroadOffers, setAbroadOffers] = useState<NormalizedAbroadOffer[]>([]);
   const [abroadReport, setAbroadReport] = useState<AbroadMorningReport | null>(null);
   const [isSyncingAbroad, setIsSyncingAbroad] = useState<boolean>(false);
-
-  // Isolated PUP state (rendered ONLY inside bottomTab === 'PUP')
-  const [pupOffers, setPupOffers] = useState<PupJobOffer[]>([]);
-  const [pupReport, setPupReport] = useState<PupSyncReport | null>(null);
-  const [isSyncingPup, setIsSyncingPup] = useState<boolean>(false);
 
   // Facebook Profile (MTCwork) & Groups Auto-Publish state
   const [fbTargets, setFbTargets] = useState<FacebookAutoPublishTarget[]>(() => {
@@ -819,27 +818,6 @@ export default function App() {
   // Load isolated PUP offers & Facebook outbox on startup
   useEffect(() => {
     let cancelled = false;
-    const loadPup = async () => {
-      setIsSyncingPup(true);
-      try {
-        const res = await fetch('/api/pup/offers');
-        if (res.ok) {
-          const data = (await res.json()) as {
-            offers?: PupJobOffer[];
-            report?: PupSyncReport | null;
-          };
-          if (!cancelled && Array.isArray(data.offers)) {
-            setPupOffers(data.offers.filter((o) => o.is_active));
-            if (data.report) setPupReport(data.report);
-          }
-        }
-      } catch {
-        // Non-fatal offline fallback
-      } finally {
-        if (!cancelled) setIsSyncingPup(false);
-      }
-    };
-
     const loadFacebookPosts = async () => {
       try {
         const res = await fetch('/api/facebook/posts');
@@ -872,7 +850,6 @@ export default function App() {
       }
     };
 
-    void loadPup();
     void loadFacebookPosts();
     void loadMtcosLedger();
     return () => {
@@ -1294,25 +1271,6 @@ export default function App() {
       }
     } catch {
       showToast('Nie udało się zmienić statusu weryfikacji.');
-    }
-  };
-
-  const handleSyncPupOffers = async () => {
-    setIsSyncingPup(true);
-    try {
-      const res = await fetch('/api/pup/sync', { method: 'POST' });
-      if (!res.ok) throw new Error('Błąd synchronizacji PUP');
-      const data = (await res.json()) as {
-        offers: PupJobOffer[];
-        report: PupSyncReport;
-      };
-      setPupOffers(data.offers.filter((o) => o.is_active));
-      setPupReport(data.report);
-      showToast(`Zaktualizowano oferty PUP (${data.report.total_active} aktywnych w 16 województwach).`);
-    } catch {
-      showToast('Nie udało się odświeżyć bazy PUP.');
-    } finally {
-      setIsSyncingPup(false);
     }
   };
 
@@ -2826,17 +2784,21 @@ export default function App() {
     return base;
   }, [jobs, activeModule]);
 
-  const mapVisibleJobs = useMemo(
-    () =>
-      moduleJobs.filter((j) => {
-        if (j.status === 'FROZEN' || j.status === 'COMPLETED') return false;
-        if (globeCountryFocus === 'ALL') return true;
-        const wc = (j as JobItem & { worldCountry?: Exclude<WorldCountryCode, 'ALL'> }).worldCountry;
-        const cCode = wc || j.countryCode || 'PL';
-        return cCode === globeCountryFocus;
-      }),
-    [moduleJobs, globeCountryFocus]
-  );
+  const mapVisibleJobs = useMemo(() => {
+    const visible = moduleJobs.filter((j) => {
+      if (j.status === 'FROZEN' || j.status === 'COMPLETED') return false;
+      if (globeCountryFocus === 'ALL') return true;
+      const wc = (j as JobItem & { worldCountry?: Exclude<WorldCountryCode, 'ALL'> }).worldCountry;
+      const cCode = wc || j.countryCode || 'PL';
+      return cCode === globeCountryFocus;
+    });
+    return [...visible].sort((a, b) => {
+      if (userLocation) {
+        return haversineDistanceKm(userLocation, a) - haversineDistanceKm(userLocation, b);
+      }
+      return (a.distanceKm ?? Number.MAX_SAFE_INTEGER) - (b.distanceKm ?? Number.MAX_SAFE_INTEGER);
+    });
+  }, [moduleJobs, globeCountryFocus, userLocation]);
 
   const filteredCatalogItems = useMemo(() => {
     if (activePillar === 'ZLECENIA') return [];
@@ -2875,7 +2837,7 @@ export default function App() {
   const filteredJobs = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     const minRateNum = Number(minRateFilter) || 0;
-    return moduleJobs.filter((j) => {
+    const filtered = moduleJobs.filter((j) => {
       // Strictly filter out international staffing agencies, factories, multi-week contracts
       if (!checkDirectMicroGigAllowed(`${j.title} ${j.tag} ${j.counterpartyName}`).allowed) {
         return false;
@@ -2940,6 +2902,12 @@ export default function App() {
         j.counterpartyName.toLowerCase().includes(q)
       );
     });
+    return [...filtered].sort((a, b) => {
+      if (userLocation) {
+        return haversineDistanceKm(userLocation, a) - haversineDistanceKm(userLocation, b);
+      }
+      return (a.distanceKm ?? Number.MAX_SAFE_INTEGER) - (b.distanceKm ?? Number.MAX_SAFE_INTEGER);
+    });
   }, [
     moduleJobs,
     searchQuery,
@@ -2950,6 +2918,7 @@ export default function App() {
     globeCountryFocus,
     showSavedOnly,
     savedGlobalIds,
+    userLocation,
   ]);
 
   const carouselSlides = useMemo<CarouselOfferSlide[]>(() => {
@@ -3046,23 +3015,6 @@ export default function App() {
         )}
 
         {/* TOP BAR */}
-        <TopBar
-          userProfile={userProfile}
-          isAdmin={isAdmin}
-          theme={theme}
-          language={appLang}
-          unreadNotificationsCount={unreadNotificationsCount}
-          onToggleTheme={() => setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'))}
-          onChangeLanguage={setAppLang}
-          onMenuClick={() => setBottomTab('PROFILE')}
-          onOpenAuth={() => {
-            setLoginRolePreference(activeModule);
-            setShowAuthModal(true);
-          }}
-          onOpenNotifications={() => setShowNotificationsModal(true)}
-          onOpenMtcOs={() => setBottomTab('MTC_OS')}
-        />
-
         {/* TOAST NOTIFICATION */}
         {toastMessage && (
           <div className="mx-3.5 mt-2 bg-slate-900 text-white text-xs px-3 py-2.5 rounded-xl shadow-md flex items-center justify-between gap-2">
@@ -4553,16 +4505,6 @@ export default function App() {
             </div>
           )}
 
-          {/* TAB: PUP (IZOLOWANY MODUŁ URZĘDÓW PRACY — 16 WOJEWÓDZTW I WSZYSTKIE GMINY) */}
-          {bottomTab === 'PUP' && (
-            <PupModule
-              offers={pupOffers}
-              report={pupReport}
-              isSyncing={isSyncingPup}
-              onSyncNow={() => void handleSyncPupOffers()}
-            />
-          )}
-
           {/* TAB: TARCZA PRAWNA */}
           {bottomTab === 'LEGAL_SHIELD' && (
             <div className="space-y-3 pt-1">
@@ -4733,78 +4675,65 @@ export default function App() {
           )}
         </main>
 
-        {/* STICKY 5-TAB BOTTOM NAVIGATION (Cosmic Glassmorphism) */}
-        <div className="sticky bottom-0 z-30 bg-white/95 dark:bg-[#050d1e]/95 border-t border-slate-200 dark:border-cyan-400/25 transition-colors shadow-sm dark:shadow-[0_-4px_24px_rgba(34,211,238,0.12)]">
-          <nav
-            aria-label="Nawigacja główna"
-            className="grid grid-cols-5 py-1.5 text-[10px] font-semibold"
-          >
-            <button
-              type="button"
-              onClick={() => setBottomTab('MAP_JOBS')}
-              className={`flex flex-col items-center gap-0.5 py-1 transition cursor-pointer ${
-                bottomTab === 'MAP_JOBS'
-                  ? 'text-[#0284c7] dark:text-cyan-300 font-extrabold'
-                  : 'text-slate-500 dark:text-slate-400 hover:text-cyan-200'
-              }`}
-            >
-              <MapIcon className="w-4 h-4" />
-              <span className="truncate max-w-full px-0.5">{ui.tabMap}</span>
-            </button>
+        {/* STICKY BOTTOM NAVIGATION — account, language and app controls live in the three-dot menu */}
+        <div className="sticky bottom-0 z-40 border-t border-cyan-300/20 bg-white/90 dark:bg-[#050d1e]/88 backdrop-blur-2xl shadow-[0_-8px_32px_rgba(2,8,23,0.28)]">
+          {isQuickMenuOpen && (
+            <div className="absolute bottom-full left-2 right-2 mb-2 z-50 overflow-hidden rounded-3xl border border-cyan-300/30 bg-white/95 dark:bg-[#07162d]/96 backdrop-blur-2xl shadow-[0_18px_60px_rgba(0,0,0,0.48)]">
+              <div className="flex items-center justify-between border-b border-slate-200/70 dark:border-cyan-300/15 px-4 py-3">
+                <div className="min-w-0">
+                  <div className="text-[12px] font-black tracking-wide text-slate-900 dark:text-white">CENTRUM MTC WORK</div>
+                  <div className="text-[10px] text-slate-500 dark:text-cyan-100/65">Konto · język · ustawienia</div>
+                </div>
+                <button type="button" onClick={() => setIsQuickMenuOpen(false)} aria-label="Zamknij menu" className="w-8 h-8 rounded-full bg-slate-100 dark:bg-white/10 text-slate-600 dark:text-cyan-100 flex items-center justify-center">
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
 
-            <button
-              type="button"
-              onClick={() => {
-                setPostModuleType(activeModule);
-                setBottomTab('POST_AD');
-              }}
-              className={`flex flex-col items-center gap-0.5 py-1 transition cursor-pointer ${
-                bottomTab === 'POST_AD'
-                  ? 'text-[#0284c7] dark:text-cyan-300 font-extrabold'
-                  : 'text-slate-500 dark:text-slate-400 hover:text-cyan-200'
-              }`}
-            >
-              <PlusCircle className="w-4 h-4" />
-              <span className="truncate max-w-full px-0.5">{ui.tabPost}</span>
-            </button>
+              <div className="grid grid-cols-2 gap-2 p-3">
+                <button type="button" onClick={() => { setIsQuickMenuOpen(false); if (userProfile) setBottomTab('PROFILE'); else { setLoginRolePreference(activeModule); setShowAuthModal(true); } }} className="col-span-2 flex items-center gap-3 rounded-2xl border border-cyan-300/25 bg-cyan-50/70 dark:bg-cyan-950/30 px-3 py-3 text-left">
+                  {userProfile?.photoURL ? <img src={userProfile.photoURL} alt="" className="h-9 w-9 rounded-full object-cover" referrerPolicy="no-referrer" /> : <span className="h-9 w-9 rounded-full bg-cyan-400/20 text-cyan-700 dark:text-cyan-200 flex items-center justify-center"><User className="h-4 w-4" /></span>}
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-[11px] font-black text-slate-900 dark:text-white">{userProfile?.displayName || 'Zaloguj się / utwórz konto'}</span>
+                    <span className="block text-[10px] text-slate-500 dark:text-cyan-100/65">{userProfile ? 'Otwórz profil użytkownika' : 'Dostęp do profilu i komunikacji'}</span>
+                  </span>
+                  {userProfile ? <User className="h-4 w-4 text-cyan-500" /> : <LogIn className="h-4 w-4 text-cyan-500" />}
+                </button>
 
-            <button
-              type="button"
-              onClick={() => setBottomTab('PUP')}
-              className={`flex flex-col items-center gap-0.5 py-1 transition cursor-pointer ${
-                bottomTab === 'PUP'
-                  ? 'text-[#0284c7] dark:text-cyan-300 font-extrabold'
-                  : 'text-slate-500 dark:text-slate-400 hover:text-cyan-200'
-              }`}
-            >
-              <Landmark className="w-4 h-4" />
-              <span className="truncate max-w-full px-0.5">{ui.tabPup}</span>
-            </button>
+                <button type="button" onClick={() => { setShowNotificationsModal(true); setIsQuickMenuOpen(false); }} className="flex items-center gap-2 rounded-xl border border-slate-200 dark:border-white/10 px-3 py-2.5 text-[10px] font-bold text-slate-800 dark:text-cyan-100">
+                  <Bell className="h-4 w-4" /> Powiadomienia
+                  {unreadNotificationsCount > 0 && <span className="ml-auto rounded-full bg-rose-500 px-1.5 py-0.5 text-[9px] text-white">{unreadNotificationsCount > 9 ? '9+' : unreadNotificationsCount}</span>}
+                </button>
+                <button type="button" onClick={() => setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'))} className="flex items-center gap-2 rounded-xl border border-slate-200 dark:border-white/10 px-3 py-2.5 text-[10px] font-bold text-slate-800 dark:text-cyan-100">
+                  {theme === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />} {theme === 'dark' ? 'Jasny motyw' : 'Ciemny motyw'}
+                </button>
+                {isAdmin && <button type="button" onClick={() => { setBottomTab('MTC_OS'); setIsQuickMenuOpen(false); }} className="flex items-center gap-2 rounded-xl border border-amber-300/30 bg-amber-50/70 dark:bg-amber-400/10 px-3 py-2.5 text-[10px] font-black text-amber-800 dark:text-amber-200"><Cpu className="h-4 w-4" /> MTC OS</button>}
+                {userProfile && <button type="button" onClick={() => { setIsQuickMenuOpen(false); void handleSignOut(); }} className="flex items-center gap-2 rounded-xl border border-rose-300/25 px-3 py-2.5 text-[10px] font-bold text-rose-600 dark:text-rose-300"><LogOut className="h-4 w-4" /> Wyloguj</button>}
+              </div>
 
-            <button
-              type="button"
-              onClick={() => setBottomTab('LEGAL_SHIELD')}
-              className={`flex flex-col items-center gap-0.5 py-1 transition cursor-pointer ${
-                bottomTab === 'LEGAL_SHIELD'
-                  ? 'text-[#0284c7] dark:text-cyan-300 font-extrabold'
-                  : 'text-slate-500 dark:text-slate-400 hover:text-cyan-200'
-              }`}
-            >
-              <Shield className="w-4 h-4" />
-              <span className="truncate max-w-full px-0.5">{ui.tabLegal}</span>
-            </button>
+              <div className="border-t border-slate-200/70 dark:border-cyan-300/15 px-3 py-3">
+                <div className="mb-2 flex items-center gap-2 text-[10px] font-black uppercase tracking-wider text-slate-500 dark:text-cyan-100/65"><Languages className="h-3.5 w-3.5" /> Język aplikacji</div>
+                <div className="grid grid-cols-4 gap-1.5">
+                  {(['pl','en','de','fr','nl','se','no'] as AppLanguage[]).map((lang) => {
+                    const meta = { pl: ['PL','Polski'], en: ['GB','English'], de: ['DE','Deutsch'], fr: ['FR','Français'], nl: ['NL','Nederlands'], se: ['SE','Svenska'], no: ['NO','Norsk'] }[lang];
+                    return <button key={lang} type="button" onClick={() => setAppLang(lang)} className={`rounded-xl border px-2 py-2 text-[10px] font-extrabold transition ${appLang === lang ? 'border-cyan-400 bg-cyan-100 text-slate-950 dark:bg-cyan-300 dark:text-slate-950' : 'border-slate-200 bg-white/70 text-slate-700 dark:border-white/10 dark:bg-white/5 dark:text-cyan-100'}`}><span className="block">{meta[0]}</span><span className="block truncate text-[9px] font-medium">{meta[1]}</span></button>;
+                  })}
+                </div>
+              </div>
+            </div>
+          )}
 
-            <button
-              type="button"
-              onClick={() => setBottomTab('PROFILE')}
-              className={`flex flex-col items-center gap-0.5 py-1 transition cursor-pointer ${
-                bottomTab === 'PROFILE' || bottomTab === 'MTC_OS'
-                  ? 'text-[#0284c7] dark:text-cyan-300 font-extrabold'
-                  : 'text-slate-500 dark:text-slate-400 hover:text-cyan-200'
-              }`}
-            >
-              <User className="w-4 h-4" />
-              <span className="truncate max-w-full px-0.5">{ui.tabProfile}</span>
+          <nav aria-label="Nawigacja główna" className="grid grid-cols-4 py-1.5 text-[10px] font-semibold">
+            <button type="button" onClick={() => { setBottomTab('MAP_JOBS'); setIsQuickMenuOpen(false); }} className={`flex flex-col items-center gap-0.5 py-1 transition cursor-pointer ${bottomTab === 'MAP_JOBS' ? 'text-[#0284c7] dark:text-cyan-300 font-extrabold' : 'text-slate-500 dark:text-slate-400 hover:text-cyan-200'}`}>
+              <MapIcon className="w-4 h-4" /><span>{ui.tabMap}</span>
+            </button>
+            <button type="button" onClick={() => { setPostModuleType(activeModule); setBottomTab('POST_AD'); setIsQuickMenuOpen(false); }} className={`flex flex-col items-center gap-0.5 py-1 transition cursor-pointer ${bottomTab === 'POST_AD' ? 'text-[#0284c7] dark:text-cyan-300 font-extrabold' : 'text-slate-500 dark:text-slate-400 hover:text-cyan-200'}`}>
+              <PlusCircle className="w-4 h-4" /><span>{ui.tabPost}</span>
+            </button>
+            <button type="button" onClick={() => { setBottomTab('LEGAL_SHIELD'); setIsQuickMenuOpen(false); }} className={`flex flex-col items-center gap-0.5 py-1 transition cursor-pointer ${bottomTab === 'LEGAL_SHIELD' ? 'text-[#0284c7] dark:text-cyan-300 font-extrabold' : 'text-slate-500 dark:text-slate-400 hover:text-cyan-200'}`}>
+              <Shield className="w-4 h-4" /><span>{ui.tabLegal}</span>
+            </button>
+            <button type="button" onClick={() => setIsQuickMenuOpen((prev) => !prev)} aria-expanded={isQuickMenuOpen} aria-label="Więcej ustawień i konto" className={`flex flex-col items-center gap-0.5 py-1 transition cursor-pointer ${isQuickMenuOpen || bottomTab === 'PROFILE' || bottomTab === 'MTC_OS' ? 'text-[#0284c7] dark:text-cyan-300 font-extrabold' : 'text-slate-500 dark:text-slate-400 hover:text-cyan-200'}`}>
+              <MoreHorizontal className="w-5 h-5" /><span>Więcej</span>
             </button>
           </nav>
 

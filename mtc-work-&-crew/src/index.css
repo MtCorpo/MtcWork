@@ -73,3 +73,51 @@
   box-shadow: 0 0 14px rgba(34, 211, 238, 0.95);
   cursor: pointer;
 }
+
+/* MTC Work — realistic space / glass interface polish.
+   Visual-only layer: preserves React modules, routes, data and existing controls. */
+html.dark body {
+  background-color: #020611;
+  background-image:
+    radial-gradient(ellipse at 50% 42%, rgba(12, 45, 83, 0.30), transparent 58%),
+    radial-gradient(ellipse at 12% 18%, rgba(25, 82, 130, 0.18), transparent 38%),
+    radial-gradient(ellipse at 88% 78%, rgba(73, 42, 115, 0.16), transparent 42%),
+    radial-gradient(1px 1px at 14% 12%, rgba(255,255,255,.92), transparent),
+    radial-gradient(1.5px 1.5px at 78% 8%, rgba(165,243,252,.85), transparent),
+    radial-gradient(1px 1px at 36% 26%, rgba(253,230,138,.8), transparent),
+    radial-gradient(1px 1px at 88% 34%, rgba(255,255,255,.75), transparent),
+    radial-gradient(1.5px 1.5px at 22% 58%, rgba(125,211,252,.75), transparent),
+    radial-gradient(1px 1px at 66% 72%, rgba(255,255,255,.7), transparent),
+    radial-gradient(1px 1px at 44% 88%, rgba(253,230,138,.65), transparent);
+  background-attachment: fixed;
+}
+
+/* Upgrade existing translucent panels without changing their layout or behavior. */
+html.dark [class*="backdrop-blur"] {
+  -webkit-backdrop-filter: blur(22px) saturate(155%);
+  backdrop-filter: blur(22px) saturate(155%);
+}
+
+html.dark [class*="backdrop-blur"][class*="bg-slate-950"],
+html.dark [class*="backdrop-blur"][class*="bg-slate-900"] {
+  background-color: rgba(3, 12, 29, 0.68) !important;
+  border-color: rgba(125, 211, 252, 0.20);
+  box-shadow: 0 18px 55px rgba(0, 0, 0, 0.30), inset 0 1px 0 rgba(255,255,255,0.07);
+}
+
+html.dark [class*="backdrop-blur"][class*="bg-white"] {
+  background-color: rgba(12, 29, 51, 0.48) !important;
+  border-color: rgba(186, 230, 253, 0.18);
+}
+
+html.dark button,
+html.dark a {
+  -webkit-tap-highlight-color: transparent;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html.dark [class*="backdrop-blur"] {
+    transition: background-color 220ms ease, border-color 220ms ease, box-shadow 220ms ease;
+  }
+}
+
