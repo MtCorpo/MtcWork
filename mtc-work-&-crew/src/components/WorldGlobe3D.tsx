@@ -1122,23 +1122,27 @@ export const WorldGlobe3D: React.FC<WorldGlobe3DProps> = ({
       resumeSpinAtRef.current = performance.now() + 2600;
     });
 
-    // Deep zoom seamlessly hands off to Google Live Maps at the closest city/Poland view!
-    const onWheel = (ev: WheelEvent) => {
-      if (ev.deltaY < 0 && camera.position.length() <= MIN_CAMERA_DIST + 0.1 && !streetHandoffFiredRef.current) {
-        streetHandoffFiredRef.current = true;
-        const activePin = pinsRef.current.find((p) => p.id === selectedIdRef.current);
-        const target: StreetMapFocusTarget = activePin
-          ? { lat: activePin.lat, lng: activePin.lng, zoom: 13, label: activePin.city }
-          : userLocRef.current
-            ? { lat: userLocRef.current.lat, lng: userLocRef.current.lng, zoom: 13 }
-            : { lat: 50.2812, lng: 19.5597, zoom: 12, label: 'Olkusz' };
-        onSwitchToStreetRef.current(target);
-        window.setTimeout(() => {
-          streetHandoffFiredRef.current = false;
-        }, 1200);
-      }
+    // Automatic hand-off for mouse-wheel and mobile pinch zoom: when the camera
+    // reaches street-level distance while moving closer, open real Google Street View.
+    let previousCameraDistance = camera.position.length();
+    const onCameraChange = () => {
+      const currentDistance = camera.position.length();
+      const zoomingIn = currentDistance < previousCameraDistance - 0.012;
+      previousCameraDistance = currentDistance;
+      if (!zoomingIn || currentDistance > MIN_CAMERA_DIST + 0.12 || streetHandoffFiredRef.current) return;
+      streetHandoffFiredRef.current = true;
+      const activePin = pinsRef.current.find((p) => p.id === selectedIdRef.current);
+      const target: StreetMapFocusTarget = activePin
+        ? { lat: activePin.lat, lng: activePin.lng, zoom: 16, streetView: true, label: activePin.city }
+        : userLocRef.current
+          ? { lat: userLocRef.current.lat, lng: userLocRef.current.lng, zoom: 16, streetView: true }
+          : { lat: 50.2812, lng: 19.5597, zoom: 15, streetView: true, label: 'Olkusz' };
+      onSwitchToStreetRef.current(target);
+      window.setTimeout(() => {
+        streetHandoffFiredRef.current = false;
+      }, 1500);
     };
-    renderer.domElement.addEventListener('wheel', onWheel, { passive: true });
+    controls.addEventListener('change', onCameraChange);
 
     let frameId = 0;
     let disposed = false;
