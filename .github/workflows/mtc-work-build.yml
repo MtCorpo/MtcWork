@@ -1,4 +1,4 @@
-name: MTC Work build validation
+name: MTC Work production build
 
 on:
   push:
@@ -15,10 +15,11 @@ on:
       - 'mtc-work-&-crew/**'
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build:
+    if: github.event_name == 'push'
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -26,6 +27,9 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          ref: main
+          token: ${{ secrets.GITHUB_TOKEN }}
       - name: Setup Node
         uses: actions/setup-node@v4
         with:
@@ -36,3 +40,15 @@ jobs:
         run: npm run lint
       - name: Build production bundle
         run: npm run build
+      - name: Publish generated production dist to main
+        working-directory: .
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -f mtc-work-&-crew/dist
+          if git diff --cached --quiet; then
+            echo "Production dist is already current."
+          else
+            git commit -m "MTC Work: publish production build"
+            git push origin main
+          fi
