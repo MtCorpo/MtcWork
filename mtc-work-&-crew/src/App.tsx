@@ -129,6 +129,7 @@ import { LandingGate } from './components/LandingGate';
 import { FacebookPublishManager } from './components/FacebookPublishManager';
 import { GlobalQuotaPackagesPanel } from './components/GlobalQuotaPackagesPanel';
 import { CountryFlag } from './components/CountryFlag';
+import { MtcWorkNavigationOverlay } from './components/MtcWorkNavigationOverlay';
 import { WorkSchedulePanel } from './components/WorkSchedulePanel';
 import { SubAccountWalletPanel } from './components/SubAccountWalletPanel';
 import { ExpressSettlementModal } from './components/ExpressSettlementModal';
@@ -3251,6 +3252,14 @@ export default function App() {
                   />
                 </div>
               )}
+
+              <MtcWorkNavigationOverlay
+                destination={mapVisibleJobs.find((job) => job.id === selectedPinJobId)?.title || 'Wybierz cel na mapie'}
+                onRecenter={() => {
+                  setRecenterTrigger((value) => value + 1);
+                  handleCenterLocal();
+                }}
+              />
 
               {/* INTERACTIVE LEFT / RIGHT SWIPEABLE OFFER CAROUSEL (directly beneath map/globe!) */}
               <OfferSwipeCarousel
