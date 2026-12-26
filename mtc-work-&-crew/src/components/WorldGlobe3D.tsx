@@ -767,15 +767,40 @@ export const WorldGlobe3D: React.FC<WorldGlobe3DProps> = ({
 
     const earthGeo = new THREE.SphereGeometry(GLOBE_RADIUS, 64, 64);
     const earthMat = new THREE.MeshStandardMaterial({
+      // NASA Blue Marble true-colour satellite mosaic is loaded below.
+      // Keep the locally generated map as a resilient offline/CORS fallback.
       map,
-      emissiveMap,
-      emissive: new THREE.Color(0xffffff),
-      emissiveIntensity: 1.2,
-      roughnessMap,
-      roughness: 0.7,
-      metalness: 0.16,
+      roughness: 0.96,
+      metalness: 0.02,
     });
     earthGroup.add(new THREE.Mesh(earthGeo, earthMat));
+
+    // Replace the stylised fallback continents with real satellite-derived
+    // global imagery. NASA's 2048x1024 Blue Marble is an equirectangular map,
+    // so it aligns with the globe's geographic latitude/longitude coordinates.
+    const earthTextureLoader = new THREE.TextureLoader();
+    earthTextureLoader.setCrossOrigin('anonymous');
+    earthTextureLoader.load(
+      'https://assets.science.nasa.gov/content/dam/science/cds/svs/a000000/a002900/a002915/bluemarble-2048.png',
+      (satelliteMap) => {
+        satelliteMap.colorSpace = THREE.SRGBColorSpace;
+        satelliteMap.anisotropy = maxAniso;
+        earthMat.map = satelliteMap;
+        earthMat.emissiveMap = null;
+        earthMat.emissive.set(0x000000);
+        earthMat.emissiveIntensity = 0;
+        earthMat.needsUpdate = true;
+        map.dispose();
+        emissiveMap.dispose();
+        roughnessMap.dispose();
+      },
+      undefined,
+      (error) => {
+        // Keep the generated Earth texture visible if NASA's image is
+        // unavailable; never leave the globe blank while the image loads.
+        console.warn('NASA Blue Marble texture unavailable; using fallback Earth map.', error);
+      }
+    );
 
     const radarGeo = new THREE.SphereGeometry(GLOBE_RADIUS * 1.032, 48, 36);
     const radarMat = new THREE.ShaderMaterial({
