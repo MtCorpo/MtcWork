@@ -142,6 +142,7 @@ import {
   type StreetMapFocusTarget,
 } from './components/WorldGlobe3D';
 import { GlobalOfferCard } from './components/GlobalOfferCard';
+import { AvatarWardrobeShop } from './components/AvatarWardrobeShop';
 import {
   OfferSwipeCarousel,
   type CarouselOfferSlide,
@@ -3067,6 +3068,7 @@ export default function App() {
         <main className="flex-1 px-3.5 pt-2.5 pb-6 space-y-3">
           {bottomTab === 'MAP_JOBS' && (
             <>
+              <AvatarWardrobeShop />
               {/* HERO INTERACTIVE 3D EARTH GLOBE (1:1 reference) OR GOOGLE LIVE MAPS + CITY SEARCH */}
               {mapViewMode === 'GLOBE' ? (
                 <WorldGlobe3D
