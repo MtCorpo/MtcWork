@@ -118,7 +118,7 @@ import {
 import { BlikBanner } from './components/BlikBanner';
 import { BlikPaymentModal } from './components/BlikPaymentPanel';
 import { MtcCleanMap } from './components/MtcCleanMap';
-import { LiveTranslator } from './components/LiveTranslator';
+import { MtcContactProfile, MTC_CONTACT_PHONE, MTC_CONTACT_PHONE_DISPLAY, MTC_CONTACT_EMAIL } from './components/MtcContactProfile';
 import { ChatNegotiationModal } from './components/ChatNegotiationModal';
 import { ReviewModal } from './components/ReviewModal';
 import { CounterpartyProfileModal } from './components/CounterpartyProfileModal';
@@ -4670,7 +4670,7 @@ export default function App() {
                   <Sparkles className="h-4 w-4" /> Awatar / Marketplace Dillo
                 </button>
                 <button type="button" onClick={() => { setShowTranslator(true); setIsQuickMenuOpen(false); }} className="flex items-center gap-2 rounded-xl border border-cyan-300/30 bg-cyan-50/70 dark:bg-cyan-400/10 px-3 py-2.5 text-[10px] font-bold text-slate-800 dark:text-cyan-100">
-                  <Languages className="h-4 w-4" /> Live translator (w budowie)
+                  <Languages className="h-4 w-4" /> Kontakt MTC / Translator
                 </button>
                 {isAdmin && <button type="button" onClick={() => { setBottomTab('MTC_OS'); setIsQuickMenuOpen(false); }} className="flex items-center gap-2 rounded-xl border border-amber-300/30 bg-amber-50/70 dark:bg-amber-400/10 px-3 py-2.5 text-[10px] font-black text-amber-800 dark:text-amber-200"><Cpu className="h-4 w-4" /> MTC OS</button>}
                 {userProfile && <button type="button" onClick={() => { setIsQuickMenuOpen(false); void handleSignOut(); }} className="flex items-center gap-2 rounded-xl border border-rose-300/25 px-3 py-2.5 text-[10px] font-bold text-rose-600 dark:text-rose-300"><LogOut className="h-4 w-4" /> Wyloguj</button>}
@@ -4707,6 +4707,23 @@ export default function App() {
             <div className="text-[10px] text-slate-600 dark:text-slate-400">
               MTC WORK &amp; CREW &copy; 2026
             </div>
+            <div className="text-[10px] text-slate-600 dark:text-slate-400">
+              MTC MicroTechCorpo &middot; tel.{' '}
+              <a href={`tel:+48${MTC_CONTACT_PHONE}`} className="font-bold text-[#0284c7] dark:text-sky-400 hover:underline">
+                {MTC_CONTACT_PHONE_DISPLAY} (PL)
+              </a>{' '}
+              &middot;{' '}
+              <a href={`mailto:${MTC_CONTACT_EMAIL}`} className="font-bold text-[#0284c7] dark:text-sky-400 hover:underline">
+                {MTC_CONTACT_EMAIL}
+              </a>
+            </div>
+            <button
+              type="button"
+              onClick={() => setShowTranslator(true)}
+              className="text-[10px] font-semibold text-[#0284c7] dark:text-sky-400 hover:underline cursor-pointer"
+            >
+              Kontakt w Twoim języku: profil MTC z translatorem wiadomości i rozmów
+            </button>
             <div className="flex items-center justify-center gap-2.5 text-[10px] font-semibold text-[#0284c7] dark:text-sky-400">
               <button
                 type="button"
@@ -4839,15 +4856,15 @@ export default function App() {
           </div>
         )}
 
-        {/* LIVE TRANSLATOR — w budowie, bez kluczy API */}
+        {/* KONTAKT MTC + LIVE TRANSLATOR — profil z translatorem, bez kluczy API */}
         {showTranslator && (
-          <div className="fixed inset-0 z-[55] overflow-y-auto bg-[#040a18]/97 p-3 backdrop-blur-xl" role="dialog" aria-modal="true" aria-label="Live translator — w budowie">
+          <div className="fixed inset-0 z-[55] overflow-y-auto bg-[#040a18]/97 p-3 backdrop-blur-xl" role="dialog" aria-modal="true" aria-label="Kontakt MTC Work and Crew — profil z translatorem">
             <div className="mx-auto w-full max-w-[440px] space-y-2">
               <button type="button" onClick={() => setShowTranslator(false)}
                 className="rounded-xl border border-cyan-300/40 bg-cyan-300/10 px-3 py-2 text-xs font-black text-cyan-100 cursor-pointer">
                 ← Wróć do mapki
               </button>
-              <LiveTranslator />
+              <MtcContactProfile />
             </div>
           </div>
         )}

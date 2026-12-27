@@ -537,7 +537,7 @@ export const CURRENT_USER_NAME = 'Ty (Użytkownik MTC)';
 
 export const CREATOR_INFO = {
   name: 'Daniel Leśniak',
-  contactPhone: '667 040 109',
+  contactPhone: '663 551 361',
   email: 'mtcgrupa@hotmail.com',
   facebookPageUrl: MTCWORK_FACEBOOK_PAGE_URL,
   blikPhone: '789 967 533',

@@ -45,7 +45,7 @@ export const LegalModal: React.FC<LegalModalProps> = ({ type, onClose }) => {
               </p>
               <p>
                 1. Właścicielem i administratorem technicznym aplikacji internetowej MTC Work (dalej:
-                &bdquo;Serwis&rdquo;) jest osoba fizyczna: Daniel Leśniak, tel.: 667 040 109, e-mail:
+                &bdquo;Serwis&rdquo;) jest osoba fizyczna: Daniel Leśniak, tel.: 663 551 361, e-mail:
                 mtcgrupa@hotmail.com (dalej: &bdquo;Administrator&rdquo;).
               </p>
               <p>
@@ -117,7 +117,7 @@ export const LegalModal: React.FC<LegalModalProps> = ({ type, onClose }) => {
               </p>
               <p>
                 2. Zgłoszenia przyjmowane są pod adresem e-mail: mtcgrupa@hotmail.com oraz
-                telefonicznie: 667 040 109.
+                telefonicznie: 663 551 361.
               </p>
               <p>
                 3. Po potwierdzeniu naruszenia Administrator niezwłocznie usuwa ogłoszenie i może
@@ -177,7 +177,7 @@ export const LegalModal: React.FC<LegalModalProps> = ({ type, onClose }) => {
               </p>
               <p>
                 Administratorem danych osobowych przetwarzanych w związku z funkcjonowaniem Serwisu
-                MTC Work jest Daniel Leśniak, kontakt: mtcgrupa@hotmail.com, tel. 667 040 109.
+                MTC Work jest Daniel Leśniak, kontakt: mtcgrupa@hotmail.com, tel. 663 551 361.
               </p>
             </div>
 
