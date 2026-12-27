@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { ArrowLeft, LocateFixed, BusFront, ChevronDown, Navigation, MapPin } from 'lucide-react';
+import { LocateFixed, BusFront, ChevronDown, ChevronUp, Navigation, MapPin } from 'lucide-react';
 
 type Props = {
   destination: string;
@@ -16,6 +16,7 @@ export function MtcWorkNavigationOverlay({ destination, onRecenter }: Props) {
   const [activeTab, setActiveTab] = useState<keyof typeof tabs>('legendy');
   const [mode, setMode] = useState('Transport');
   const [progress, setProgress] = useState(0);
+  const [open, setOpen] = useState(false);
   const modes = ['Transport', 'Samochód', 'Pieszo', 'Rower'];
 
   const startNavigation = () => {
@@ -25,14 +26,21 @@ export function MtcWorkNavigationOverlay({ destination, onRecenter }: Props) {
   };
 
   return (
-    <section aria-label="Nakładka nawigacji MTC Work" className="relative z-20 -mt-24 mx-2 mb-3 rounded-[26px] border border-sky-400/30 bg-slate-950/85 p-3.5 text-slate-50 shadow-2xl shadow-black/40 backdrop-blur-2xl">
-      <div className="mx-auto mb-3 h-1 w-11 rounded-full bg-white/30" />
-      <div className="mb-3 flex items-center justify-between">
-        <span className="text-[10px] font-bold tracking-[0.16em] text-slate-400">MTCWORK &amp; CREW • NAWIGACJA</span>
-        <button type="button" onClick={onRecenter} aria-label="Wyśrodkuj mapę" className="grid h-9 w-9 place-items-center rounded-full border border-white/15 bg-white/10">
+    <section aria-label="Nakładka nawigacji MTC Work" className="relative z-10 mx-0 mb-3 rounded-[26px] border border-cyan-300/30 bg-slate-950 p-3.5 text-slate-50 shadow-2xl shadow-black/40">
+      <div className="flex items-center justify-between gap-2">
+        <button type="button" onClick={() => setOpen((v) => !v)} aria-expanded={open}
+          className="flex min-w-0 flex-1 items-center gap-2 text-left">
+          {open ? <ChevronUp className="h-4 w-4 shrink-0 text-cyan-300" /> : <ChevronDown className="h-4 w-4 shrink-0 text-cyan-300" />}
+          <span className="min-w-0">
+            <span className="block text-[10px] font-bold tracking-[0.16em] text-slate-400">MTCWORK &amp; CREW • NAWIGACJA</span>
+            <span className="block truncate text-xs font-extrabold text-white">{open ? 'Zwiń panel nawigacji' : `Rozwiń nawigację: ${destination}`}</span>
+          </span>
+        </button>
+        <button type="button" onClick={onRecenter} aria-label="Wyśrodkuj mapę" className="grid h-9 w-9 shrink-0 place-items-center rounded-full border border-white/15 bg-white/10">
           <LocateFixed className="h-4 w-4 text-sky-300" />
         </button>
       </div>
+      {open && (<div className="mt-3">
       <div className="grid grid-cols-[84px_1fr] gap-3">
         <div className="flex min-h-[68px] items-center justify-center rounded-xl border border-sky-400/40 bg-gradient-to-br from-slate-700 to-slate-950 text-center text-[10px] text-sky-200">
           <MapPin className="mr-1 h-4 w-4" /> Mapa
@@ -61,6 +69,7 @@ export function MtcWorkNavigationOverlay({ destination, onRecenter }: Props) {
           <Navigation className="h-5 w-5" />
         </button>
       </div>
+      </div>)}
     </section>
   );
 }

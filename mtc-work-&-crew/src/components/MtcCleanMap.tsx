@@ -1,9 +1,10 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { APIProvider, AdvancedMarker, ColorScheme, Map as GoogleMap, useMap } from '@vis.gl/react-google-maps';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import {
   BedDouble, Briefcase, Bus, Compass, Crosshair, Gamepad2, ListOrdered,
-  MapPin, Minus, Navigation, Plus, Search, Users, X,
+  ChevronDown, ChevronUp, MapPin, Minus, Navigation, Plus, Search, Users, X,
 } from 'lucide-react';
 import type { AnnouncementModule, JobItem } from '../types/jobs';
 import type { GlobalCatalogEntry, WorldPillar } from '../data/globalCatalog';
@@ -11,7 +12,8 @@ import pinsData from '../data/mtcPins.json';
 import { LiveTranslator } from './LiveTranslator';
 
 /**
- * Czysta mapka MTC Work (MVP): Leaflet + OpenStreetMap, bez klucza Google.
+ * Czysta mapka MTC Work: Google Maps jako silnik domyślny (klucz z konfiguracji
+ * VITE_GOOGLE_MAPS_API_KEY, nigdy w repo), Leaflet/OSM jako tryb awaryjny bez klucza.
  * Wyszukiwarka i kategorie NAD mapką, kafelki Dam pracę / Szukam po lewej
  * POZA mapką. Na mapie tylko pineski i atrybucja OSM.
  * Pineski stałe: 50 hubów + 150 lokali MK Express + 192 stolice
@@ -47,6 +49,31 @@ function haversineKm(a: { lat: number; lng: number }, b: { lat: number; lng: num
   return 2 * R * Math.asin(Math.sqrt(s));
 }
 
+const GOOGLE_MAPS_API_KEY = (import.meta.env.VITE_GOOGLE_MAPS_API_KEY as string | undefined)?.trim() || '';
+
+export const AvatarFigure: React.FC<{ size?: number }> = ({ size = 44 }) => (
+  <svg width={size} height={size} viewBox="0 0 48 48" role="img" aria-label="Awatar MTC" style={{ filter: 'drop-shadow(0 4px 8px rgba(2,8,23,.55))' }}>
+    <circle cx="24" cy="24" r="21" fill="#082f49" stroke="#22d3ee" strokeWidth="2.5" />
+    <circle cx="24" cy="15" r="6" fill="#fde68a" />
+    <path d="M14 39c1-8 5-12 10-12s9 4 10 12z" fill="#0891b2" />
+    <path d="M18 29l6-3 6 3-2 10h-8z" fill="#0e7490" />
+    <circle cx="24" cy="33" r="2.4" fill="#facc15" />
+  </svg>
+);
+
+const GoogleRouteLine: React.FC<{ a: { lat: number; lng: number } | null; b: { lat: number; lng: number } | null }> = ({ a, b }) => {
+  const map = useMap();
+  useEffect(() => {
+    const g = (window as unknown as { google?: { maps: { Polyline: new (opts: Record<string, unknown>) => { setMap: (m: unknown) => void } } } }).google;
+    if (!map || !a || !b || !g) return;
+    const line = new g.maps.Polyline({
+      path: [a, b], geodesic: true, strokeColor: '#22d3ee', strokeOpacity: 0.95, strokeWeight: 5, map,
+    });
+    return () => line.setMap(null);
+  }, [map, a, b]);
+  return null;
+};
+
 interface Props {
   jobs: JobItem[];
   catalogItems: GlobalCatalogEntry[];
@@ -73,6 +100,12 @@ export const MtcCleanMap: React.FC<Props> = ({
   const [pickMode, setPickMode] = useState<'A' | 'B' | null>(null);
   const [pointA, setPointA] = useState<{ lat: number; lng: number } | null>(null);
   const [pointB, setPointB] = useState<{ lat: number; lng: number; label?: string } | null>(null);
+  const [engine, setEngine] = useState<'GOOGLE' | 'LEAFLET'>(GOOGLE_MAPS_API_KEY ? 'GOOGLE' : 'LEAFLET');
+  const [googleFailed, setGoogleFailed] = useState(false);
+  const [leftOpen, setLeftOpen] = useState(true);
+  const [headerOpen, setHeaderOpen] = useState(true);
+  const [avatarPos, setAvatarPos] = useState<{ lat: number; lng: number }>(userLocation || { lat: 52.0693, lng: 19.4803 });
+  const effectiveEngine = engine === 'GOOGLE' && GOOGLE_MAPS_API_KEY && !googleFailed ? 'GOOGLE' : 'LEAFLET';
 
   const mapElRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<L.Map | null>(null);
@@ -81,6 +114,7 @@ export const MtcCleanMap: React.FC<Props> = ({
   const pickModeRef = useRef<'A' | 'B' | null>(null);
   pickModeRef.current = pickMode;
 
+  useEffect(() => { if (userLocation) setAvatarPos(userLocation); }, [userLocation]);
   const query = searchQuery.trim().toLowerCase();
   const visiblePins = useMemo(() => {
     let pins = MTC_PINS;
@@ -104,9 +138,9 @@ export const MtcCleanMap: React.FC<Props> = ({
       .slice(0, 12);
   }, [userLocation]);
 
-  // Init map once
+  // Init Leaflet map (tryb awaryjny / wybrany ręcznie)
   useEffect(() => {
-    if (!mapElRef.current || mapRef.current) return;
+    if (effectiveEngine !== 'LEAFLET' || !mapElRef.current || mapRef.current) return;
     const map = L.map(mapElRef.current, { zoomControl: false, attributionControl: true })
       .setView([52.0693, 19.4803], 6);
     L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
@@ -116,6 +150,7 @@ export const MtcCleanMap: React.FC<Props> = ({
     layerRef.current = L.layerGroup().addTo(map);
     routeLayerRef.current = L.layerGroup().addTo(map);
     map.on('click', (e: L.LeafletMouseEvent) => {
+      setAvatarPos({ lat: e.latlng.lat, lng: e.latlng.lng });
       const mode = pickModeRef.current;
       if (mode === 'A') { setPointA({ lat: e.latlng.lat, lng: e.latlng.lng }); setPickMode(null); }
       if (mode === 'B') { setPointB({ lat: e.latlng.lat, lng: e.latlng.lng, label: 'Punkt B' }); setPickMode(null); }
@@ -123,7 +158,7 @@ export const MtcCleanMap: React.FC<Props> = ({
     mapRef.current = map;
     const t = setTimeout(() => map.invalidateSize(), 250);
     return () => { clearTimeout(t); map.remove(); mapRef.current = null; };
-  }, []);
+  }, [effectiveEngine]);
 
   // Redraw pins
   useEffect(() => {
@@ -163,15 +198,18 @@ export const MtcCleanMap: React.FC<Props> = ({
       marker.bindPopup(`<strong>${esc(item.title)}</strong><br/>${esc(item.city)} · ${esc(item.priceLabel)}<br/>${esc(item.detailsLine)}`);
       marker.addTo(layer);
     }
-    if (userLocation) {
-      L.circleMarker([userLocation.lat, userLocation.lng], {
-        radius: 9, color: '#ffffff', weight: 3, fillColor: '#16a34a', fillOpacity: 1,
-      }).bindPopup('Twoja lokalizacja (awatar)').addTo(layer);
-    }
-  }, [visiblePins, visibleCatalog, jobs, category, userLocation, onPinClick]);
+    const avatarIcon = L.divIcon({
+      className: 'mtc-avatar-icon',
+      html: '<div style="width:44px;height:44px;border-radius:9999px;background:#082f49;border:3px solid #22d3ee;display:flex;align-items:center;justify-content:center;font-size:24px;box-shadow:0 6px 16px rgba(2,8,23,.5)">🧍</div>',
+      iconSize: [44, 44], iconAnchor: [22, 22],
+    });
+    L.marker([avatarPos.lat, avatarPos.lng], { icon: avatarIcon, zIndexOffset: 1000 })
+      .bindPopup('Twój awatar MTC — kliknij mapę lub użyj WASD/strzałek, aby się poruszyć').addTo(layer);
+  }, [visiblePins, visibleCatalog, jobs, category, avatarPos, onPinClick, effectiveEngine]);
 
   // Route A→B: OSRM demo, fallback straight line
   useEffect(() => {
+    if (effectiveEngine !== 'LEAFLET') { if (pointA && pointB) setRouteInfo(`Trasa A→B: ok. ${haversineKm(pointA, pointB).toFixed(1)} km w linii prostej (Google Maps).`); return; }
     const layer = routeLayerRef.current;
     if (!layer) return;
     layer.clearLayers();
@@ -204,14 +242,44 @@ export const MtcCleanMap: React.FC<Props> = ({
         if (!cancelled) setRouteInfo(`Trasa A→B: ok. ${straightKm.toFixed(1)} km w linii prostej (serwer tras niedostępny).`);
       });
     return () => { cancelled = true; };
-  }, [pointA, pointB]);
+  }, [pointA, pointB, effectiveEngine]);
 
   const chooseCategory = (cat: MapCategory) => {
     setCategory(cat);
     onChangePillar(cat === 'NOCLEGI' ? 'NOCLEGI' : cat === 'TRANSPORT' ? 'KOMUNIKACJA' : 'ZLECENIA');
   };
 
-  const flyTo = (lat: number, lng: number, zoom = 11) => mapRef.current?.flyTo([lat, lng], zoom);
+  const [googleView, setGoogleView] = useState<{ center: { lat: number; lng: number }; zoom: number }>({ center: { lat: 52.0693, lng: 19.4803 }, zoom: 6 });
+  const flyTo = useCallback((lat: number, lng: number, zoom = 11) => {
+    if (effectiveEngine === 'GOOGLE') setGoogleView({ center: { lat, lng }, zoom });
+    else mapRef.current?.flyTo([lat, lng], zoom);
+  }, [effectiveEngine]);
+  const zoomBy = (delta: number) => {
+    if (effectiveEngine === 'GOOGLE') setGoogleView((v) => ({ ...v, zoom: Math.min(19, Math.max(3, v.zoom + delta)) }));
+    else if (delta > 0) mapRef.current?.zoomIn(); else mapRef.current?.zoomOut();
+  };
+  // Poruszanie awatarem: WASD / strzałki w trybie gry
+  useEffect(() => {
+    if (!gameMode) return;
+    const onKey = (e: KeyboardEvent) => {
+      const step = 0.02;
+      const moves: Record<string, [number, number]> = {
+        w: [step, 0], arrowup: [step, 0], s: [-step, 0], arrowdown: [-step, 0],
+        a: [0, -step], arrowleft: [0, -step], d: [0, step], arrowright: [0, step],
+      };
+      const move = moves[e.key.toLowerCase()];
+      if (!move) return;
+      e.preventDefault();
+      setAvatarPos((pos) => {
+        const next = { lat: pos.lat + move[0], lng: pos.lng + move[1] };
+        if (effectiveEngine === 'GOOGLE') setGoogleView((v) => ({ ...v, center: next }));
+        else mapRef.current?.panTo([next.lat, next.lng]);
+        return next;
+      });
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [gameMode, effectiveEngine]);
 
   const leftTile = (active: boolean) =>
     `flex w-full flex-col items-center gap-1 rounded-2xl border px-1 py-2.5 text-[10px] font-black leading-tight transition cursor-pointer ${
@@ -224,6 +292,29 @@ export const MtcCleanMap: React.FC<Props> = ({
     <section aria-label="Mapa MTC Work" className="space-y-2">
       {!gameMode && (
         <>
+          <div className="flex flex-wrap items-center gap-1.5 rounded-2xl border border-cyan-300/25 bg-slate-950 px-2 py-1.5 text-white">
+            <span className="text-[10px] font-black uppercase tracking-wider text-cyan-200">Mapa:</span>
+            <button type="button" disabled={!GOOGLE_MAPS_API_KEY} onClick={() => { setEngine('GOOGLE'); setGoogleFailed(false); }}
+              aria-pressed={effectiveEngine === 'GOOGLE'}
+              className={`rounded-full px-2.5 py-1 text-[10px] font-black ${effectiveEngine === 'GOOGLE' ? 'bg-cyan-300 text-slate-950' : 'border border-white/20 text-cyan-100'} disabled:cursor-not-allowed disabled:opacity-40`}>
+              Google Maps{GOOGLE_MAPS_API_KEY ? '' : ' (brak klucza)'}
+            </button>
+            <button type="button" onClick={() => setEngine('LEAFLET')} aria-pressed={effectiveEngine === 'LEAFLET'}
+              className={`rounded-full px-2.5 py-1 text-[10px] font-black ${effectiveEngine === 'LEAFLET' ? 'bg-cyan-300 text-slate-950' : 'border border-white/20 text-cyan-100'}`}>
+              Leaflet awaryjna
+            </button>
+            <button type="button" onClick={() => setHeaderOpen((v) => !v)} aria-expanded={headerOpen}
+              className="ml-auto inline-flex items-center gap-1 rounded-full border border-white/20 px-2.5 py-1 text-[10px] font-black text-cyan-100">
+              {headerOpen ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
+              {headerOpen ? 'Zwiń funkcje' : 'Rozwiń funkcje'}
+            </button>
+          </div>
+          {effectiveEngine === 'LEAFLET' && (
+            <p className="rounded-xl border border-amber-300/40 bg-amber-300/10 px-3 py-2 text-[11px] font-bold text-amber-200" role="status">
+              Tryb awaryjny Leaflet/OpenStreetMap — dodaj klucz Google (VITE_GOOGLE_MAPS_API_KEY), aby włączyć domyślną mapę Google.
+            </p>
+          )}
+          {headerOpen && (<>
           {/* Kategorie NAD mapką */}
           <div className="grid grid-cols-4 gap-1.5" role="tablist" aria-label="Kategorie nad mapką">
             {CATEGORIES.map((cat) => (
@@ -255,23 +346,28 @@ export const MtcCleanMap: React.FC<Props> = ({
             Pineski stałe: 50 hubów i 150 lokali MK Express (planowane) + 192 stolice (rekrutacja przed ekspansją).
             Widocznych: {visiblePins.length + (category === 'ZLECENIA' ? jobs.length : visibleCatalog.length)}.
           </p>
+          </>)}
         </>
       )}
 
       <div className="flex items-stretch gap-2">
         {/* Lewa kolumna kafelków POZA mapką */}
         {!gameMode && (
-          <div className="flex w-[68px] shrink-0 flex-col gap-1.5" aria-label="Kafelki po lewej poza mapką">
+          <div className="relative z-20 flex w-[62px] shrink-0 flex-col gap-1.5" aria-label="Kafelki po lewej poza mapką">
+            <button type="button" onClick={() => setLeftOpen((v) => !v)} aria-expanded={leftOpen} className={leftTile(false)}>
+              {leftOpen ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}{leftOpen ? 'Zwiń' : 'Funkcje'}
+            </button>
+            {leftOpen && (<>
             <button type="button" onClick={() => onChangeModule('DAM_PRACE')} aria-pressed={activeModule === 'DAM_PRACE'} className={leftTile(activeModule === 'DAM_PRACE')}>
               <Briefcase className="h-4 w-4" />Dam pracę
             </button>
             <button type="button" onClick={() => onChangeModule('SZUKAM_ZAJECIA')} aria-pressed={activeModule === 'SZUKAM_ZAJECIA'} className={leftTile(activeModule === 'SZUKAM_ZAJECIA')}>
               <Users className="h-4 w-4" />Szukam
             </button>
-            <button type="button" onClick={() => mapRef.current?.zoomIn()} aria-label="Przybliż mapę" className={leftTile(false)}>
+            <button type="button" onClick={() => zoomBy(1)} aria-label="Przybliż mapę" className={leftTile(false)}>
               <Plus className="h-4 w-4" />Zoom
             </button>
-            <button type="button" onClick={() => mapRef.current?.zoomOut()} aria-label="Oddal mapę" className={leftTile(false)}>
+            <button type="button" onClick={() => zoomBy(-1)} aria-label="Oddal mapę" className={leftTile(false)}>
               <Minus className="h-4 w-4" />Zoom
             </button>
             <button type="button" onClick={() => { onCenterLocal(); if (userLocation) flyTo(userLocation.lat, userLocation.lng, 12); }} aria-label="Moja lokalizacja" className={leftTile(false)}>
@@ -283,12 +379,67 @@ export const MtcCleanMap: React.FC<Props> = ({
             <button type="button" onClick={onOpenGlobe} className={leftTile(false)}>
               <Compass className="h-4 w-4" />Glob 3D
             </button>
+            </>)}
           </div>
         )}
 
         {/* Czysta mapka: tylko pineski + atrybucja OSM */}
-        <div className="relative min-w-0 flex-1 overflow-hidden rounded-2xl border border-cyan-300/25 shadow-[0_12px_34px_rgba(2,8,23,0.25)]">
-          <div ref={mapElRef} className={`w-full ${gameMode ? 'h-[62dvh]' : 'h-[420px]'}`} aria-label="Czysta mapka OpenStreetMap z pineskami ogłoszeń" />
+        <div className="relative z-0 min-w-0 flex-1 overflow-hidden rounded-2xl border border-cyan-300/25 bg-slate-950 shadow-[0_12px_34px_rgba(2,8,23,0.25)]">
+          {effectiveEngine === 'GOOGLE' ? (
+            <div className={`w-full ${gameMode ? 'h-[62dvh]' : 'h-[52dvh] min-h-[340px]'}`} aria-label="Mapa Google z pineskami ogłoszeń i awatarem">
+              <APIProvider apiKey={GOOGLE_MAPS_API_KEY} libraries={['marker']} onError={() => setGoogleFailed(true)}>
+                <GoogleMap
+                  mapId="DEMO_MAP_ID"
+                  colorScheme={ColorScheme.DARK}
+                  center={googleView.center}
+                  zoom={googleView.zoom}
+                  onCameraChanged={(e) => setGoogleView({ center: e.detail.center, zoom: e.detail.zoom })}
+                  gestureHandling="greedy"
+                  mapTypeControl
+                  streetViewControl
+                  fullscreenControl={false}
+                  style={{ width: '100%', height: '100%' }}
+                  onClick={(e) => {
+                    const latLng = e.detail.latLng;
+                    if (!latLng) return;
+                    setAvatarPos(latLng);
+                    if (pickMode === 'A') { setPointA(latLng); setPickMode(null); }
+                    if (pickMode === 'B') { setPointB({ ...latLng, label: 'Punkt B' }); setPickMode(null); }
+                  }}
+                >
+                  {visiblePins.map((pin) => (
+                    <AdvancedMarker key={pin.id} position={{ lat: pin.lat, lng: pin.lng }} title={pin.tytul_ogloszenia}
+                      onClick={() => setSelectedPin(pin)}>
+                      <div style={{ width: pin.typ === 'hub' ? 16 : 12, height: pin.typ === 'hub' ? 16 : 12, borderRadius: 9999, background: PIN_COLORS[pin.typ] || '#22d3ee', border: '2px solid #fff', boxShadow: '0 2px 8px rgba(2,8,23,.5)' }} />
+                    </AdvancedMarker>
+                  ))}
+                  {category === 'ZLECENIA' && jobs.slice(0, 200).filter((j) => Number.isFinite(j.lat) && Number.isFinite(j.lng)).map((job) => (
+                    <AdvancedMarker key={job.id} position={{ lat: job.lat, lng: job.lng }} title={job.title} onClick={() => onPinClick(job)}>
+                      <div style={{ width: 16, height: 16, borderRadius: 9999, background: '#0284c7', border: '2px solid #fff', boxShadow: '0 2px 8px rgba(2,8,23,.5)' }} />
+                    </AdvancedMarker>
+                  ))}
+                  {visibleCatalog.map((item) => (
+                    <AdvancedMarker key={item.id} position={{ lat: item.lat, lng: item.lng }} title={item.title}>
+                      <div style={{ width: 14, height: 14, borderRadius: 9999, background: category === 'NOCLEGI' ? '#0891b2' : '#7c3aed', border: '2px solid #fff' }} />
+                    </AdvancedMarker>
+                  ))}
+                  <AdvancedMarker position={avatarPos} title="Twój awatar MTC" zIndex={1000}>
+                    <AvatarFigure />
+                  </AdvancedMarker>
+                  {pointA && <AdvancedMarker position={pointA} title="A — start"><div style={{ width: 16, height: 16, borderRadius: 9999, background: '#16a34a', border: '2px solid #fff' }} /></AdvancedMarker>}
+                  {pointB && <AdvancedMarker position={pointB} title={`B — ${pointB.label || 'cel'}`}><div style={{ width: 16, height: 16, borderRadius: 9999, background: '#e11d48', border: '2px solid #fff' }} /></AdvancedMarker>}
+                  <GoogleRouteLine a={pointA} b={pointB} />
+                </GoogleMap>
+              </APIProvider>
+            </div>
+          ) : (
+            <div ref={mapElRef} className={`w-full ${gameMode ? 'h-[62dvh]' : 'h-[52dvh] min-h-[340px]'}`} aria-label="Czysta mapka OpenStreetMap z pineskami ogłoszeń i awatarem" />
+          )}
+          {gameMode && (
+            <div className="pointer-events-none absolute left-2 top-2 z-[500] flex items-center gap-2 rounded-full border border-cyan-300/40 bg-slate-950/85 py-1 pl-1 pr-3 text-[10px] font-black text-cyan-100">
+              <AvatarFigure size={28} /> Awatar: kliknij mapę lub WASD / strzałki
+            </div>
+          )}
         </div>
       </div>
 
