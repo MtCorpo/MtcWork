@@ -145,9 +145,10 @@ export const MtcCleanMap: React.FC<Props> = ({
   useEffect(() => { setWalking(true); const t = setTimeout(() => setWalking(false), 1400); return () => clearTimeout(t); }, [avatarPos]);
   const query = searchQuery.trim().toLowerCase();
   const visiblePins = useMemo(() => {
-    let pins = MTC_PINS;
-    if (category === 'ZWIEDZANIE') pins = pins.filter((p) => p.typ === 'stolica');
-    else if (category !== 'ZLECENIA') pins = [];
+    // Decyzja Mikro 2026-12-27: na globie/mapie tylko 192 znaczniki stolic
+    // z ofertami w trakcie rozwoju („kiedyś zadzwonimy”), bez innych znaczników.
+    let pins = MTC_PINS.filter((p) => p.typ === 'stolica');
+    if (category !== 'ZLECENIA' && category !== 'ZWIEDZANIE') pins = [];
     if (query) pins = pins.filter((p) => `${p.miasto} ${p.kraj} ${p.nazwa}`.toLowerCase().includes(query));
     return pins;
   }, [category, query]);
@@ -160,7 +161,7 @@ export const MtcCleanMap: React.FC<Props> = ({
 
   const nearby = useMemo(() => {
     const origin = userLocation || { lat: 52.0693, lng: 19.4803 };
-    return [...MTC_PINS]
+    return MTC_PINS.filter((p) => p.typ === 'stolica')
       .map((p) => ({ pin: p, km: haversineKm(origin, p) }))
       .sort((a, b) => a.km - b.km)
       .filter((x) => x.km <= Math.max(radiusKm, 25)).slice(0, 12);
@@ -202,7 +203,7 @@ export const MtcCleanMap: React.FC<Props> = ({
       marker.bindPopup(
         `<strong>${esc(pin.tytul_ogloszenia)}</strong><br/>${esc(pin.miasto)}, ${esc(pin.kraj)}<br/>` +
         `Role: ${esc(pin.role_poszukiwane.join(', '))}<br/><em>${esc(pin.status)}</em><br/>` +
-        `<strong>📞 Kiedyś zadzwonimy</strong> — oferta planowana, zostaw wniosek w profilu pracownika (praca dodatkowa, „pracuj kiedy chcesz”). Kontakt przez profil z translatorem, bez obietnic zatrudnienia i stawek.`,
+        `<strong>📞 Kiedyś zadzwonimy</strong> — oferta w trakcie rozwoju, zostaw wniosek w profilu pracownika (praca dodatkowa, „pracuj kiedy chcesz”). Kontakt przez profil z translatorem, bez obietnic zatrudnienia i stawek.`,
       );
       marker.on('click', () => setSelectedPin(pin));
       marker.addTo(layer);
@@ -365,7 +366,8 @@ export const MtcCleanMap: React.FC<Props> = ({
             ))}
           </div>
           <p className="px-1 text-[10px] font-semibold text-slate-500 dark:text-slate-400">
-            Pineski stałe: 50 hubów i 150 lokali MK Express (planowane) + 192 stolice (rekrutacja przed ekspansją). Znacznik ofert: 📞 „kiedyś zadzwonimy”.
+            Na globie tylko 192 znaczniki stolic — oferty pracy w trakcie rozwoju, znacznik GPS: 📞 „kiedyś zadzwonimy”.
+            Praca lokalna na zlecenie: krótkie zlecenia jednodniowe, np. montaż półki, pomoc na jeden dzień.
             Widocznych: {visiblePins.length + (category === 'ZLECENIA' ? jobs.length : visibleCatalog.length)}.
           </p>
           </>)}
@@ -506,7 +508,7 @@ export const MtcCleanMap: React.FC<Props> = ({
           <p className="mt-1.5 inline-flex items-center gap-1 rounded-full border border-cyan-300/40 bg-cyan-300/10 px-2.5 py-1 text-[10px] font-black text-cyan-100">
             📞 Kiedyś zadzwonimy · We will call you someday
           </p>
-          <p className="mt-1 text-[11px] text-slate-300">Oferta planowana — zostaw wniosek w profilu pracownika, kontakt przez profil z translatorem. Bez obietnic zatrudnienia, terminów i stawek.</p>
+          <p className="mt-1 text-[11px] text-slate-300">Oferta w trakcie rozwoju — zostaw wniosek w profilu pracownika, kontakt przez profil z translatorem. Bez obietnic zatrudnienia, terminów i stawek. Lokalnie także krótkie zlecenia jednodniowe, np. montaż półki.</p>
           <div className="mt-2 flex flex-wrap gap-1.5">
             <button type="button" className="rounded-xl bg-cyan-300 px-3 py-2 text-[11px] font-black text-slate-950"
               onClick={() => { setGameMode(true); setGamePanel('GPS'); setPointB({ lat: selectedPin.lat, lng: selectedPin.lng, label: selectedPin.miasto }); if (userLocation) setPointA(userLocation); }}>
