@@ -1,6 +1,6 @@
 import React from 'react';
 import { Phone, Mail, MessagesSquare, Mic, Video, UserRound, Globe2 } from 'lucide-react';
-import { LiveTranslator } from './LiveTranslator';
+import { Chat192 } from './Chat192';
 
 /**
  * Profil kontaktowy MTC Work & Crew — główne miejsce kontaktu MTC.
@@ -110,6 +110,6 @@ export const MtcContactProfile: React.FC = () => (
       ))}
     </section>
 
-    <LiveTranslator />
+    <Chat192 />
   </div>
 );
