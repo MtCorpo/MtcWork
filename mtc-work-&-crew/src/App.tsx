@@ -117,7 +117,8 @@ import {
 } from './lib/firebase';
 import { BlikBanner } from './components/BlikBanner';
 import { BlikPaymentModal } from './components/BlikPaymentPanel';
-import { JobsMap } from './components/JobsMap';
+import { MtcCleanMap } from './components/MtcCleanMap';
+import { LiveTranslator } from './components/LiveTranslator';
 import { ChatNegotiationModal } from './components/ChatNegotiationModal';
 import { ReviewModal } from './components/ReviewModal';
 import { CounterpartyProfileModal } from './components/CounterpartyProfileModal';
@@ -293,7 +294,9 @@ export default function App() {
     }
   }, [smsPremiumEnabled]);
   const [selectedPinJobId, setSelectedPinJobId] = useState<string | null>(null);
-  const [mapViewMode, setMapViewMode] = useState<'GLOBE' | 'GOOGLE'>('GLOBE');
+  const [mapViewMode, setMapViewMode] = useState<'GLOBE' | 'MAP'>('MAP');
+  const [showAvatarShop, setShowAvatarShop] = useState(false);
+  const [showTranslator, setShowTranslator] = useState(false);
   const [activePillar, setActivePillar] = useState<WorldPillar>('ZLECENIA');
   const [globeCountryFocus, setGlobeCountryFocus] = useState<GlobeCountryFilter>('ALL');
   const [streetFocusTarget, setStreetFocusTarget] = useState<StreetMapFocusTarget | null>(null);
@@ -3012,6 +3015,11 @@ export default function App() {
             onSocialLogin={handleSocialLogin}
             isLoadingProvider={isLoadingProvider}
             authError={authError}
+            authNotice={authNotice}
+            isEmailLoading={isEmailLoading}
+            onEmailLogin={handleEmailLogin}
+            onEmailRegister={handleEmailRegister}
+            onPasswordReset={handlePasswordReset}
           />
         )}
 
@@ -3068,9 +3076,14 @@ export default function App() {
         <main className="flex-1 px-3.5 pt-2.5 pb-6 space-y-3">
           {bottomTab === 'MAP_JOBS' && (
             <>
-              <AvatarWardrobeShop />
-              {/* HERO INTERACTIVE 3D EARTH GLOBE (1:1 reference) OR GOOGLE LIVE MAPS + CITY SEARCH */}
+              {/* Czysta mapka Leaflet/OSM (bez klucza Google); glob 3D jako widok dodatkowy.
+                  Marketplace awatara jest w menu, nie na stronie głównej. */}
               {mapViewMode === 'GLOBE' ? (
+                <div className="space-y-2">
+                  <button type="button" onClick={() => setMapViewMode('MAP')}
+                    className="rounded-full bg-gradient-to-r from-cyan-400 to-sky-500 px-3 py-1 text-[10.5px] font-black text-slate-950 shadow cursor-pointer">
+                    ← Wróć do czystej mapki
+                  </button>
                 <WorldGlobe3D
                   jobs={mapVisibleJobs}
                   catalogItems={GLOBAL_CATALOG_ITEMS}
@@ -3121,7 +3134,7 @@ export default function App() {
                   onToggleLiveGps={handleToggleLiveGps}
                   onSwitchToGoogleMap={(focus) => {
                     setStreetFocusTarget(focus || null);
-                    setMapViewMode('GOOGLE');
+                    setMapViewMode('MAP');
                   }}
                   onSelectVoivodeship={(voivName) => {
                     const lower = voivName.toLowerCase();
@@ -3141,70 +3154,21 @@ export default function App() {
                   }}
                   getRatingSummary={getRatingSummary}
                 />
-              ) : (
-                <div className="space-y-2">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-[11px] font-extrabold text-cyan-700 dark:text-cyan-300">
-                      Google Live Maps — Widok Polski i miast
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => setMapViewMode('GLOBE')}
-                      className="px-3 py-1 rounded-full bg-gradient-to-r from-cyan-400 to-sky-500 text-slate-950 font-black text-[10.5px] inline-flex items-center gap-1 shadow-[0_0_12px_rgba(34,211,238,0.45)] cursor-pointer transition"
-                    >
-                      <Globe className="w-3.5 h-3.5" />
-                      <span>Wróć do Globusu 3D</span>
-                    </button>
-                  </div>
-                  <JobsMap
-                    jobs={mapVisibleJobs}
-                    abroadOffers={[]}
-                    activeModule={activeModule}
-                    activePillar={activePillar}
-                    catalogItems={GLOBAL_CATALOG_ITEMS}
-                    language={appLang}
-                    theme={theme}
-                    selectedJobId={selectedPinJobId}
-                    focusedAbroadOfferId={focusedAbroadOfferId}
-                    userLocation={userLocation}
-                    recenterTrigger={recenterTrigger}
-                    worldCountryFocus={globeCountryFocus}
-                    initialFocus={streetFocusTarget}
-                    onChangeModule={(mod) => {
-                      setActiveModule(mod);
-                      setSelectedPinJobId(null);
-                      setFocusedAbroadOfferId(null);
-                      setCarouselIdx(0);
-                    }}
-                    onChangePillar={(pillar) => {
-                      setActivePillar(pillar);
-                      setSelectedPinJobId(null);
-                      setCarouselIdx(0);
-                    }}
-                    onPinClick={(job) => {
-                      setFocusedAbroadOfferId(null);
-                      setSelectedPinJobId(job.id);
-                    }}
-                    onSelectAbroadOffer={handleSelectAbroadOffer}
-                    onOpenCatalogChat={handleOpenCatalogChat}
-                    onClearSelection={() => {
-                      setSelectedPinJobId(null);
-                      setFocusedAbroadOfferId(null);
-                    }}
-                    onOpenChat={handleOpenChat}
-                    onCenterLocal={handleCenterLocal}
-                    onCitySelected={(city) => {
-                      setGlobeCountryFocus(city.countryCode);
-                      setSearchQuery(city.name);
-                      setCarouselIdx(0);
-                    }}
-                    isLiveGps={isLiveGps}
-                    onToggleLiveGps={handleToggleLiveGps}
-                    liveCouriers={liveCouriers}
-                    isCourierAvailable={isCourierAvailable}
-                    onToggleCourierAvailability={handleToggleCourierAvailability}
-                  />
                 </div>
+              ) : (
+                <MtcCleanMap
+                  jobs={mapVisibleJobs}
+                  catalogItems={GLOBAL_CATALOG_ITEMS}
+                  activeModule={activeModule}
+                  onChangeModule={(mod) => { setActiveModule(mod); setSelectedPinJobId(null); setCarouselIdx(0); }}
+                  searchQuery={searchQuery}
+                  onSearchChange={(q) => { setSearchQuery(q); setCarouselIdx(0); }}
+                  onChangePillar={(pillar) => { setActivePillar(pillar); setSelectedPinJobId(null); setCarouselIdx(0); }}
+                  userLocation={userLocation}
+                  onCenterLocal={handleCenterLocal}
+                  onPinClick={(job) => setSelectedPinJobId(job.id)}
+                  onOpenGlobe={() => setMapViewMode('GLOBE')}
+                />
               )}
 
               <MtcWorkNavigationOverlay
@@ -3237,7 +3201,7 @@ export default function App() {
                     zoom: 14,
                     label: slide.city,
                   });
-                  setMapViewMode('GOOGLE');
+                  setMapViewMode('MAP');
                 }}
                 onOpenChat={(slide) => {
                   const foundJob = filteredJobs.find((j) => j.id === slide.id);
@@ -3931,7 +3895,7 @@ export default function App() {
                             streetView: true,
                             label: item.city,
                           });
-                          setMapViewMode('GOOGLE');
+                          setMapViewMode('MAP');
                         }}
                         onOpenReviews={() => setReviewJob(catalogItemToChatJob(item))}
                         onPrimaryAction={() => handleOpenCatalogChat(item)}
@@ -4702,6 +4666,12 @@ export default function App() {
                 <button type="button" onClick={() => setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'))} className="flex items-center gap-2 rounded-xl border border-slate-200 dark:border-white/10 px-3 py-2.5 text-[10px] font-bold text-slate-800 dark:text-cyan-100">
                   {theme === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />} {theme === 'dark' ? 'Jasny motyw' : 'Ciemny motyw'}
                 </button>
+                <button type="button" onClick={() => { setShowAvatarShop(true); setIsQuickMenuOpen(false); }} className="flex items-center gap-2 rounded-xl border border-cyan-300/30 bg-cyan-50/70 dark:bg-cyan-400/10 px-3 py-2.5 text-[10px] font-bold text-slate-800 dark:text-cyan-100">
+                  <Sparkles className="h-4 w-4" /> Awatar / Marketplace Dillo
+                </button>
+                <button type="button" onClick={() => { setShowTranslator(true); setIsQuickMenuOpen(false); }} className="flex items-center gap-2 rounded-xl border border-cyan-300/30 bg-cyan-50/70 dark:bg-cyan-400/10 px-3 py-2.5 text-[10px] font-bold text-slate-800 dark:text-cyan-100">
+                  <Languages className="h-4 w-4" /> Live translator (w budowie)
+                </button>
                 {isAdmin && <button type="button" onClick={() => { setBottomTab('MTC_OS'); setIsQuickMenuOpen(false); }} className="flex items-center gap-2 rounded-xl border border-amber-300/30 bg-amber-50/70 dark:bg-amber-400/10 px-3 py-2.5 text-[10px] font-black text-amber-800 dark:text-amber-200"><Cpu className="h-4 w-4" /> MTC OS</button>}
                 {userProfile && <button type="button" onClick={() => { setIsQuickMenuOpen(false); void handleSignOut(); }} className="flex items-center gap-2 rounded-xl border border-rose-300/25 px-3 py-2.5 text-[10px] font-bold text-rose-600 dark:text-rose-300"><LogOut className="h-4 w-4" /> Wyloguj</button>}
               </div>
@@ -4856,7 +4826,33 @@ export default function App() {
           onClose={() => setInspectProfile(null)}
         />
 
-        {/* EXACT GRAPHIC LOGIN PAGE */}
+        {/* MARKETPLACE AWATARA — zakładka/menu, nie strona główna */}
+        {showAvatarShop && (
+          <div className="fixed inset-0 z-[55] overflow-y-auto bg-[#040a18]/97 p-3 backdrop-blur-xl" role="dialog" aria-modal="true" aria-label="Marketplace awatara Dillo">
+            <div className="mx-auto w-full max-w-[440px] space-y-2">
+              <button type="button" onClick={() => setShowAvatarShop(false)}
+                className="rounded-xl border border-cyan-300/40 bg-cyan-300/10 px-3 py-2 text-xs font-black text-cyan-100 cursor-pointer">
+                ← Wróć do mapki
+              </button>
+              <AvatarWardrobeShop embedded />
+            </div>
+          </div>
+        )}
+
+        {/* LIVE TRANSLATOR — w budowie, bez kluczy API */}
+        {showTranslator && (
+          <div className="fixed inset-0 z-[55] overflow-y-auto bg-[#040a18]/97 p-3 backdrop-blur-xl" role="dialog" aria-modal="true" aria-label="Live translator — w budowie">
+            <div className="mx-auto w-full max-w-[440px] space-y-2">
+              <button type="button" onClick={() => setShowTranslator(false)}
+                className="rounded-xl border border-cyan-300/40 bg-cyan-300/10 px-3 py-2 text-xs font-black text-cyan-100 cursor-pointer">
+                ← Wróć do mapki
+              </button>
+              <LiveTranslator />
+            </div>
+          </div>
+        )}
+
+        {/* CYFROWY PANEL LOGOWANIA */}
         <AuthPanelModal
           isOpen={showAuthModal}
           onClose={() => {

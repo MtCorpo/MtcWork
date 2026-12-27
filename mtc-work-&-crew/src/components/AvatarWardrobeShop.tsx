@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { Check, Shirt, ShoppingBag, Sparkles, X } from 'lucide-react';
+import { Check, Construction, Shirt, ShoppingBag, Sparkles, Wallet } from 'lucide-react';
 
 type WardrobeCategory = 'WSZYSTKO' | 'GÓRA' | 'DÓŁ' | 'OBUWIE' | 'DODATKI';
 
@@ -10,24 +10,42 @@ type WardrobeItem = {
   collection: string;
   description: string;
   tone: string;
+  /** Cena paczki kolekcji Dillo Crocodillo w zł; 0 = strój podstawowy gratis. */
+  pricePln: number;
+  pack: string;
 };
 
 const CATEGORIES: WardrobeCategory[] = ['WSZYSTKO', 'GÓRA', 'DÓŁ', 'OBUWIE', 'DODATKI'];
 
 const DCD_ITEMS: WardrobeItem[] = [
-  { id: 'dcd-hoodie-core', name: 'DCD Hoodie Core', category: 'GÓRA', collection: 'DCD CORE', description: 'Bluza z kapturem — cyfrowy model kolekcji.', tone: 'from-cyan-300/30 to-slate-700/70' },
-  { id: 'dcd-tee-mark', name: 'DCD Graphic Tee', category: 'GÓRA', collection: 'DCD GRAPHIC', description: 'Koszulka z miejscem na grafikę i numer serii.', tone: 'from-emerald-300/25 to-slate-700/70' },
-  { id: 'dcd-jacket-street', name: 'DCD Street Jacket', category: 'GÓRA', collection: 'DCD STREET', description: 'Kurtka streetwear do zestawów awatara.', tone: 'from-violet-300/25 to-slate-700/70' },
-  { id: 'dcd-cargo-pants', name: 'DCD Cargo Pants', category: 'DÓŁ', collection: 'DCD STREET', description: 'Spodnie cargo do kompletu.', tone: 'from-amber-300/25 to-slate-700/70' },
-  { id: 'dcd-sneakers', name: 'DCD Sneakers', category: 'OBUWIE', collection: 'DCD FOOTWEAR', description: 'Obuwie cyfrowe do awatara.', tone: 'from-sky-300/25 to-slate-700/70' },
-  { id: 'dcd-cap', name: 'DCD Numbered Cap', category: 'DODATKI', collection: 'DCD LIMITED', description: 'Czapka z miejscem na numer limitowanej serii.', tone: 'from-yellow-300/25 to-slate-700/70' },
-  { id: 'dcd-backpack', name: 'DCD Utility Bag', category: 'DODATKI', collection: 'DCD ACCESSORIES', description: 'Torba / plecak do cyfrowego zestawu.', tone: 'from-rose-300/25 to-slate-700/70' },
+  { id: 'dcd-basic-free', name: 'Strój podstawowy Dillo', category: 'GÓRA', collection: 'DILLO START', description: 'Podstawowy strój awatara — gratis dla każdego.', tone: 'from-emerald-300/30 to-slate-700/70', pricePln: 0, pack: 'Start' },
+  { id: 'dcd-hoodie-core', name: 'DCD Hoodie Core', category: 'GÓRA', collection: 'DCD CORE', description: 'Bluza z kapturem — cyfrowy model kolekcji.', tone: 'from-cyan-300/30 to-slate-700/70', pricePln: 3, pack: 'Paczka Core' },
+  { id: 'dcd-tee-mark', name: 'DCD Graphic Tee', category: 'GÓRA', collection: 'DCD GRAPHIC', description: 'Koszulka z miejscem na grafikę i numer serii.', tone: 'from-emerald-300/25 to-slate-700/70', pricePln: 2, pack: 'Paczka Graphic' },
+  { id: 'dcd-jacket-street', name: 'DCD Street Jacket', category: 'GÓRA', collection: 'DCD STREET', description: 'Kurtka streetwear do zestawów awatara.', tone: 'from-violet-300/25 to-slate-700/70', pricePln: 3, pack: 'Paczka Street' },
+  { id: 'dcd-cargo-pants', name: 'DCD Cargo Pants', category: 'DÓŁ', collection: 'DCD STREET', description: 'Spodnie cargo do kompletu.', tone: 'from-amber-300/25 to-slate-700/70', pricePln: 2, pack: 'Paczka Street' },
+  { id: 'dcd-sneakers', name: 'DCD Sneakers', category: 'OBUWIE', collection: 'DCD FOOTWEAR', description: 'Obuwie cyfrowe do awatara.', tone: 'from-sky-300/25 to-slate-700/70', pricePln: 2, pack: 'Paczka Street' },
+  { id: 'dcd-cap', name: 'DCD Numbered Cap', category: 'DODATKI', collection: 'DCD LIMITED', description: 'Czapka z miejscem na numer limitowanej serii.', tone: 'from-yellow-300/25 to-slate-700/70', pricePln: 2, pack: 'Paczka Limited' },
+  { id: 'dcd-backpack', name: 'DCD Utility Bag', category: 'DODATKI', collection: 'DCD ACCESSORIES', description: 'Torba / plecak do cyfrowego zestawu.', tone: 'from-rose-300/25 to-slate-700/70', pricePln: 3, pack: 'Paczka Akcesoria' },
 ];
 
 const STORAGE_KEY = 'mtc_dcd_avatar_wardrobe_v1';
 
-export const AvatarWardrobeShop: React.FC = () => {
-  const [isOpen, setIsOpen] = useState(false);
+/** Grafika SVG w kodzie (bez plików zewnętrznych): krokodyl Dillo + element stroju. */
+const DilloSvg: React.FC<{ tone: string }> = () => (
+  <svg viewBox="0 0 120 90" className="h-16 w-20" role="img" aria-label="Dillo Crocodillo — grafika kolekcji">
+    <ellipse cx="60" cy="78" rx="34" ry="6" fill="rgba(34,211,238,0.25)" />
+    <path d="M25 62 Q20 38 45 32 L78 30 Q98 30 100 44 Q101 54 88 56 L55 60 Q32 70 25 62Z" fill="#10a36c" />
+    <path d="M78 30 L104 38 L88 48Z" fill="#0b7a50" />
+    <circle cx="72" cy="38" r="4" fill="#fff" /><circle cx="73" cy="38" r="2" fill="#0f172a" />
+    <path d="M40 34 L46 24 L52 33 L58 23 L64 32" fill="none" stroke="#fbbf24" strokeWidth="4" strokeLinejoin="round" />
+    <path d="M38 58 L34 72 M72 58 L76 72" stroke="#0b7a50" strokeWidth="7" strokeLinecap="round" />
+    <path d="M48 42 h24 l4 14 h-32Z" fill="#0ea5e9" opacity="0.9" />
+    <text x="60" y="53" textAnchor="middle" fontSize="9" fontWeight="900" fill="#fff">DILLO</text>
+  </svg>
+);
+
+export const AvatarWardrobeShop: React.FC<{ embedded?: boolean }> = ({ embedded = false }) => {
+  const [isOpen, setIsOpen] = useState(embedded);
   const [category, setCategory] = useState<WardrobeCategory>('WSZYSTKO');
   const [selectedId, setSelectedId] = useState(DCD_ITEMS[0].id);
   const [equippedIds, setEquippedIds] = useState<string[]>(() => {
@@ -67,7 +85,7 @@ export const AvatarWardrobeShop: React.FC = () => {
           </span>
           <div className="min-w-0">
             <p className="text-[10px] font-black uppercase tracking-[0.2em] text-cyan-200/75">DILLOCROCODILO • AVATAR STORE</p>
-            <p className="truncate text-sm font-extrabold">Garderoba i galeria ubioru 3D</p>
+            <p className="truncate text-sm font-extrabold">Marketplace awatara Dillo Crocodillo</p>
           </div>
         </div>
         <button type="button" onClick={() => setIsOpen((value) => !value)} className="inline-flex shrink-0 items-center gap-2 rounded-xl border border-cyan-300/40 bg-cyan-300/15 px-3 py-2 text-xs font-extrabold text-cyan-100 hover:bg-cyan-300/25">
@@ -110,6 +128,9 @@ export const AvatarWardrobeShop: React.FC = () => {
               </div>
               <p className="mt-3 text-sm font-extrabold">{selectedItem.name}</p>
               <p className="mt-1 text-[11px] leading-relaxed text-slate-400">{selectedItem.description}</p>
+              <p className="mt-1 text-[11px] font-black text-cyan-200">
+                {selectedItem.pack} · {selectedItem.pricePln === 0 ? 'GRATIS' : `${selectedItem.pricePln.toFixed(2).replace('.', ',')} zł`}
+              </p>
               <button type="button" onClick={() => toggleEquip(selectedItem.id)} className="mt-3 flex w-full items-center justify-center gap-2 rounded-xl bg-cyan-300 px-3 py-2.5 text-xs font-black text-slate-950 hover:bg-cyan-200">
                 {equippedIds.includes(selectedItem.id) ? <Check className="h-4 w-4" /> : <Shirt className="h-4 w-4" />}
                 {equippedIds.includes(selectedItem.id) ? 'Usuń z garderoby' : 'Dodaj do garderoby'}
@@ -123,7 +144,7 @@ export const AvatarWardrobeShop: React.FC = () => {
                 return (
                   <button key={item.id} type="button" onClick={() => setSelectedId(item.id)} className={`group min-w-0 rounded-xl border p-2 text-left transition ${selected ? 'border-cyan-300 bg-cyan-300/10 shadow-[0_0_18px_rgba(34,211,238,0.12)]' : 'border-white/10 bg-white/[0.035] hover:border-cyan-300/35'}`}>
                     <div className={`relative mb-2 grid aspect-[4/3] place-items-center overflow-hidden rounded-lg border border-white/10 bg-gradient-to-br ${item.tone}`}>
-                      <Shirt className="h-9 w-9 text-white/80" />
+                      <DilloSvg tone={item.tone} />
                       {equipped && <span className="absolute right-1 top-1 rounded-full bg-emerald-300 p-1 text-slate-950"><Check className="h-3 w-3" /></span>}
                     </div>
                     <p className="truncate text-[11px] font-extrabold">{item.name}</p>
@@ -133,6 +154,18 @@ export const AvatarWardrobeShop: React.FC = () => {
                 );
               })}
             </div>
+          </div>
+          <div className="mt-3 flex items-start gap-2 rounded-xl border border-cyan-300/25 bg-cyan-300/5 p-2.5 text-[10px] leading-relaxed text-cyan-100/90">
+            <Wallet className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+            <span>
+              <strong>Portfel Punktów Dillo — w budowie.</strong> Strój podstawowy jest gratis,
+              paczki kolekcji Dillo Crocodillo kosztują 2–3 zł i będą kupowane Punktami Dillo
+              (doładowanie portfela jedną płatnością). Dziś bez prawdziwych płatności:
+              przycisk garderoby tylko zapisuje wybór na tym urządzeniu.
+            </span>
+            <span className="ml-auto inline-flex shrink-0 items-center gap-1 rounded-full border border-amber-300/40 bg-amber-300/10 px-2 py-0.5 font-black text-amber-200">
+              <Construction className="h-3 w-3" /> W BUDOWIE
+            </span>
           </div>
           <div className="mt-3 flex items-start gap-2 rounded-xl border border-amber-300/20 bg-amber-300/5 p-2.5 text-[10px] leading-relaxed text-amber-100/80">
             <Sparkles className="mt-0.5 h-3.5 w-3.5 shrink-0" />
