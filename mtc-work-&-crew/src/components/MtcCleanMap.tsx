@@ -34,7 +34,7 @@ const MTC_PINS = pinsData as MtcPin[];
 const CATEGORIES: Array<{ id: MapCategory; label: string; icon: React.ReactNode }> = [
   { id: 'ZLECENIA', label: 'Zlecenia', icon: <Briefcase className="h-3.5 w-3.5" /> },
   { id: 'NOCLEGI', label: 'Noclegi', icon: <BedDouble className="h-3.5 w-3.5" /> },
-  { id: 'TRANSPORT', label: 'Transport', icon: <Bus className="h-3.5 w-3.5" /> },
+  { id: 'TRANSPORT', label: 'Komunikacja', icon: <Bus className="h-3.5 w-3.5" /> },
   { id: 'ZWIEDZANIE', label: 'Zwiedzanie', icon: <Compass className="h-3.5 w-3.5" /> },
 ];
 
@@ -51,15 +51,40 @@ function haversineKm(a: { lat: number; lng: number }, b: { lat: number; lng: num
 
 const GOOGLE_MAPS_API_KEY = (import.meta.env.VITE_GOOGLE_MAPS_API_KEY as string | undefined)?.trim() || '';
 
-export const AvatarFigure: React.FC<{ size?: number }> = ({ size = 44 }) => (
-  <svg width={size} height={size} viewBox="0 0 48 48" role="img" aria-label="Awatar MTC" style={{ filter: 'drop-shadow(0 4px 8px rgba(2,8,23,.55))' }}>
-    <circle cx="24" cy="24" r="21" fill="#082f49" stroke="#22d3ee" strokeWidth="2.5" />
-    <circle cx="24" cy="15" r="6" fill="#fde68a" />
-    <path d="M14 39c1-8 5-12 10-12s9 4 10 12z" fill="#0891b2" />
-    <path d="M18 29l6-3 6 3-2 10h-8z" fill="#0e7490" />
-    <circle cx="24" cy="33" r="2.4" fill="#facc15" />
-  </svg>
+export const AvatarFigure: React.FC<{ size?: number; walking?: boolean; name?: string; live?: boolean }> = ({ size = 92, walking = false, name, live = false }) => (
+  <div style={{ width: size, textAlign: 'center', pointerEvents: 'none' }} aria-label={name ? `Awatar ${name}` : 'Twój awatar MTC'}>
+    <style>{`@keyframes mtcWalk{0%,100%{transform:rotate(16deg)}50%{transform:rotate(-16deg)}}@keyframes mtcBob{0%,100%{transform:translateY(0)}50%{transform:translateY(-4px)}}@keyframes mtcRing{0%{transform:scale(.8);opacity:.9}100%{transform:scale(1.5);opacity:0}}`}</style>
+    {live && (
+      <div style={{ display:'inline-block', background:'rgba(2,8,23,.88)', border:'1px solid #22d3ee', borderRadius:12, padding:'3px 8px', color:'#a5f3fc', fontSize:10, fontWeight:900, whiteSpace:'nowrap', boxShadow:'0 4px 14px rgba(2,8,23,.5)' }}>
+        START LIVE · [PL ⇄ CN] Rozmowa na żywo
+      </div>
+    )}
+    <svg width={size} height={size} viewBox="0 0 100 100" role="img" style={{ filter:'drop-shadow(0 8px 10px rgba(2,8,23,.55))', animation: walking ? 'mtcBob .45s ease-in-out infinite' : undefined }}>
+      <ellipse cx="50" cy="92" rx="24" ry="6" fill="rgba(2,8,23,.45)" />
+      <ellipse cx="50" cy="92" rx="20" ry="5" fill="none" stroke="#34d399" strokeWidth="3" />
+      <g style={{ transformOrigin:'50px 62px', animation: walking ? 'mtcWalk .45s ease-in-out infinite' : undefined }}>
+        <path d="M50 62 L40 88" stroke="#1e3a5f" strokeWidth="8" strokeLinecap="round" />
+      </g>
+      <g style={{ transformOrigin:'50px 62px', animation: walking ? 'mtcWalk .45s ease-in-out infinite reverse' : undefined }}>
+        <path d="M50 62 L60 88" stroke="#274b73" strokeWidth="8" strokeLinecap="round" />
+      </g>
+      <path d="M38 34 Q50 28 62 34 L60 64 Q50 68 40 64 Z" fill="#0e7490" stroke="#22d3ee" strokeWidth="2" />
+      <path d="M40 38 L30 56" stroke="#f2c79b" strokeWidth="7" strokeLinecap="round" />
+      <path d="M60 38 L70 56" stroke="#f2c79b" strokeWidth="7" strokeLinecap="round" />
+      <rect x="55" y="36" width="12" height="18" rx="4" fill="#b45309" />
+      <circle cx="50" cy="20" r="11" fill="#f2c79b" />
+      <path d="M39 18 Q50 6 61 18 L61 14 Q50 4 39 14 Z" fill="#1f2937" />
+      <circle cx="50" cy="48" r="4" fill="#facc15" />
+    </svg>
+    {name && <div style={{ display:'inline-block', background:'rgba(2,8,23,.85)', border:'1px solid rgba(34,211,238,.6)', borderRadius:9999, padding:'1px 8px', color:'#e0f2fe', fontSize:10, fontWeight:800, whiteSpace:'nowrap' }}>{name}</div>}
+  </div>
 );
+
+const CREW_DEMO = [
+  { name: 'MTC_Kamil', dLat: 0.0012, dLng: -0.0018 },
+  { name: 'Chen_Li', dLat: 0.0016, dLng: 0.0016 },
+  { name: 'Elena', dLat: -0.0008, dLng: 0.0022 },
+];
 
 const GoogleRouteLine: React.FC<{ a: { lat: number; lng: number } | null; b: { lat: number; lng: number } | null }> = ({ a, b }) => {
   const map = useMap();
@@ -104,6 +129,8 @@ export const MtcCleanMap: React.FC<Props> = ({
   const [googleFailed, setGoogleFailed] = useState(false);
   const [leftOpen, setLeftOpen] = useState(true);
   const [headerOpen, setHeaderOpen] = useState(true);
+  const [radiusKm, setRadiusKm] = useState(10);
+  const [walking, setWalking] = useState(false);
   const [avatarPos, setAvatarPos] = useState<{ lat: number; lng: number }>(userLocation || { lat: 52.0693, lng: 19.4803 });
   const effectiveEngine = engine === 'GOOGLE' && GOOGLE_MAPS_API_KEY && !googleFailed ? 'GOOGLE' : 'LEAFLET';
 
@@ -115,6 +142,7 @@ export const MtcCleanMap: React.FC<Props> = ({
   pickModeRef.current = pickMode;
 
   useEffect(() => { if (userLocation) setAvatarPos(userLocation); }, [userLocation]);
+  useEffect(() => { setWalking(true); const t = setTimeout(() => setWalking(false), 1400); return () => clearTimeout(t); }, [avatarPos]);
   const query = searchQuery.trim().toLowerCase();
   const visiblePins = useMemo(() => {
     let pins = MTC_PINS;
@@ -135,8 +163,8 @@ export const MtcCleanMap: React.FC<Props> = ({
     return [...MTC_PINS]
       .map((p) => ({ pin: p, km: haversineKm(origin, p) }))
       .sort((a, b) => a.km - b.km)
-      .slice(0, 12);
-  }, [userLocation]);
+      .filter((x) => x.km <= Math.max(radiusKm, 25)).slice(0, 12);
+  }, [userLocation, radiusKm]);
 
   // Init Leaflet map (tryb awaryjny / wybrany ręcznie)
   useEffect(() => {
@@ -182,9 +210,7 @@ export const MtcCleanMap: React.FC<Props> = ({
     if (category === 'ZLECENIA') {
       for (const job of jobs.slice(0, 200)) {
         if (!Number.isFinite(job.lat) || !Number.isFinite(job.lng)) continue;
-        const marker = L.circleMarker([job.lat, job.lng], {
-          radius: 8, color: '#ffffff', weight: 2, fillColor: '#0284c7', fillOpacity: 1,
-        });
+        const marker = L.marker([job.lat, job.lng], { icon: L.divIcon({ className: 'mtc-job-pin', html: `<div style="background:rgba(2,8,23,.88);border:1.5px solid #22d3ee;border-radius:10px;padding:2px 7px;color:#e0f2fe;font-size:10px;font-weight:800;white-space:nowrap;box-shadow:0 4px 12px rgba(2,8,23,.45)">💼 ${esc(job.title.slice(0, 22))} · ${esc(job.priceLabel)}</div>`, iconSize: [10, 10], iconAnchor: [5, 5] }) });
         marker.bindPopup(`<strong>${esc(job.title)}</strong><br/>${esc(job.city)} · ${esc(job.priceLabel)}`);
         marker.on('click', () => onPinClick(job));
         marker.addTo(layer);
@@ -198,13 +224,22 @@ export const MtcCleanMap: React.FC<Props> = ({
       marker.bindPopup(`<strong>${esc(item.title)}</strong><br/>${esc(item.city)} · ${esc(item.priceLabel)}<br/>${esc(item.detailsLine)}`);
       marker.addTo(layer);
     }
-    const avatarIcon = L.divIcon({
-      className: 'mtc-avatar-icon',
-      html: '<div style="width:44px;height:44px;border-radius:9999px;background:#082f49;border:3px solid #22d3ee;display:flex;align-items:center;justify-content:center;font-size:24px;box-shadow:0 6px 16px rgba(2,8,23,.5)">🧍</div>',
-      iconSize: [44, 44], iconAnchor: [22, 22],
-    });
-    L.marker([avatarPos.lat, avatarPos.lng], { icon: avatarIcon, zIndexOffset: 1000 })
-      .bindPopup('Twój awatar MTC — kliknij mapę lub użyj WASD/strzałek, aby się poruszyć').addTo(layer);
+    const avatarHtml = (name: string, live: boolean, size: number) =>
+      `<div style="width:${size}px;text-align:center;pointer-events:none">` +
+      (live ? '<div style="display:inline-block;background:rgba(2,8,23,.88);border:1px solid #22d3ee;border-radius:12px;padding:3px 8px;color:#a5f3fc;font-size:10px;font-weight:900;white-space:nowrap">START LIVE · [PL ⇄ CN] Rozmowa na żywo</div>' : '') +
+      `<div style="font-size:${Math.round(size * 0.72)}px;line-height:1.05;filter:drop-shadow(0 8px 10px rgba(2,8,23,.55))">🧍</div>` +
+      `<div style="width:${Math.round(size * 0.62)}px;height:12px;margin:-6px auto 0;border:3px solid #34d399;border-radius:9999px;background:rgba(52,211,153,.18)"></div>` +
+      `<div style="display:inline-block;margin-top:2px;background:rgba(2,8,23,.85);border:1px solid rgba(34,211,238,.6);border-radius:9999px;padding:1px 8px;color:#e0f2fe;font-size:10px;font-weight:800;white-space:nowrap">${esc(name)}</div></div>`;
+    for (const crew of CREW_DEMO) {
+      L.marker([avatarPos.lat + crew.dLat, avatarPos.lng + crew.dLng], {
+        icon: L.divIcon({ className: 'mtc-crew-icon', html: avatarHtml(crew.name, false, 64), iconSize: [64, 96], iconAnchor: [32, 88] }),
+        zIndexOffset: 900,
+      }).bindPopup(`${esc(crew.name)} — załoga MTC (podgląd demo). Czat live z translatorem w trybie gry.`).addTo(layer);
+    }
+    L.marker([avatarPos.lat, avatarPos.lng], {
+      icon: L.divIcon({ className: 'mtc-avatar-icon', html: avatarHtml('Ty · MTC', true, 96), iconSize: [150, 150], iconAnchor: [75, 138] }),
+      zIndexOffset: 1000,
+    }).bindPopup('Twój awatar MTC — kliknij mapę lub użyj WASD/strzałek, aby się poruszyć').addTo(layer);
   }, [visiblePins, visibleCatalog, jobs, category, avatarPos, onPinClick, effectiveEngine]);
 
   // Route A→B: OSRM demo, fallback straight line
@@ -329,19 +364,6 @@ export const MtcCleanMap: React.FC<Props> = ({
               </button>
             ))}
           </div>
-          {/* Wyszukiwarka NAD mapką */}
-          <label className="flex items-center gap-2 rounded-2xl border border-slate-300 bg-white px-3 py-2.5 dark:border-cyan-300/25 dark:bg-slate-950">
-            <Search className="h-4 w-4 shrink-0 text-cyan-600 dark:text-cyan-300" />
-            <input value={searchQuery} onChange={(e) => onSearchChange(e.target.value)}
-              placeholder="Wpisz miasto, kraj, ogłoszenie…"
-              aria-label="Wyszukiwarka nad mapką"
-              className="w-full bg-transparent text-xs font-semibold text-slate-900 placeholder:text-slate-400 focus:outline-none dark:text-white" />
-            {searchQuery && (
-              <button type="button" onClick={() => onSearchChange('')} aria-label="Wyczyść wyszukiwarkę" className="text-slate-400 hover:text-slate-700 dark:hover:text-white">
-                <X className="h-4 w-4" />
-              </button>
-            )}
-          </label>
           <p className="px-1 text-[10px] font-semibold text-slate-500 dark:text-slate-400">
             Pineski stałe: 50 hubów i 150 lokali MK Express (planowane) + 192 stolice (rekrutacja przed ekspansją).
             Widocznych: {visiblePins.length + (category === 'ZLECENIA' ? jobs.length : visibleCatalog.length)}.
@@ -415,7 +437,7 @@ export const MtcCleanMap: React.FC<Props> = ({
                   ))}
                   {category === 'ZLECENIA' && jobs.slice(0, 200).filter((j) => Number.isFinite(j.lat) && Number.isFinite(j.lng)).map((job) => (
                     <AdvancedMarker key={job.id} position={{ lat: job.lat, lng: job.lng }} title={job.title} onClick={() => onPinClick(job)}>
-                      <div style={{ width: 16, height: 16, borderRadius: 9999, background: '#0284c7', border: '2px solid #fff', boxShadow: '0 2px 8px rgba(2,8,23,.5)' }} />
+                      <div style={{ background: 'rgba(2,8,23,.88)', border: '1.5px solid #22d3ee', borderRadius: 10, padding: '2px 7px', color: '#e0f2fe', fontSize: 10, fontWeight: 800, whiteSpace: 'nowrap' }}>💼 {job.title.slice(0, 22)} · {job.priceLabel}</div>
                     </AdvancedMarker>
                   ))}
                   {visibleCatalog.map((item) => (
@@ -423,8 +445,13 @@ export const MtcCleanMap: React.FC<Props> = ({
                       <div style={{ width: 14, height: 14, borderRadius: 9999, background: category === 'NOCLEGI' ? '#0891b2' : '#7c3aed', border: '2px solid #fff' }} />
                     </AdvancedMarker>
                   ))}
+                  {CREW_DEMO.map((crew) => (
+                    <AdvancedMarker key={crew.name} position={{ lat: avatarPos.lat + crew.dLat, lng: avatarPos.lng + crew.dLng }} title={`${crew.name} — załoga MTC (demo)`} zIndex={900}>
+                      <AvatarFigure size={64} name={crew.name} />
+                    </AdvancedMarker>
+                  ))}
                   <AdvancedMarker position={avatarPos} title="Twój awatar MTC" zIndex={1000}>
-                    <AvatarFigure />
+                    <AvatarFigure size={96} walking={walking} name="Ty · MTC" live />
                   </AdvancedMarker>
                   {pointA && <AdvancedMarker position={pointA} title="A — start"><div style={{ width: 16, height: 16, borderRadius: 9999, background: '#16a34a', border: '2px solid #fff' }} /></AdvancedMarker>}
                   {pointB && <AdvancedMarker position={pointB} title={`B — ${pointB.label || 'cel'}`}><div style={{ width: 16, height: 16, borderRadius: 9999, background: '#e11d48', border: '2px solid #fff' }} /></AdvancedMarker>}
@@ -437,11 +464,34 @@ export const MtcCleanMap: React.FC<Props> = ({
           )}
           {gameMode && (
             <div className="pointer-events-none absolute left-2 top-2 z-[500] flex items-center gap-2 rounded-full border border-cyan-300/40 bg-slate-950/85 py-1 pl-1 pr-3 text-[10px] font-black text-cyan-100">
-              <AvatarFigure size={28} /> Awatar: kliknij mapę lub WASD / strzałki
+              <AvatarFigure size={34} walking={walking} /> Awatar: kliknij mapę lub WASD / strzałki
             </div>
           )}
         </div>
       </div>
+
+      {!gameMode && headerOpen && (
+        <div className="space-y-2 rounded-2xl border border-cyan-300/25 bg-slate-950 p-2.5">
+          <label className="flex items-center gap-2 rounded-2xl border border-cyan-300/25 bg-slate-900 px-3 py-2.5">
+            <Search className="h-4 w-4 shrink-0 text-cyan-300" />
+            <input value={searchQuery} onChange={(e) => onSearchChange(e.target.value)}
+              placeholder="Wpisz miasto, ulicę, kraj…"
+              aria-label="Wyszukiwarka pod mapką"
+              className="w-full bg-transparent text-xs font-semibold text-white placeholder:text-slate-400 focus:outline-none" />
+            {searchQuery && (
+              <button type="button" onClick={() => onSearchChange('')} aria-label="Wyczyść wyszukiwarkę" className="text-slate-400 hover:text-white">
+                <X className="h-4 w-4" />
+              </button>
+            )}
+          </label>
+          <div className="flex items-center gap-2 px-1">
+            <span className="text-[10px] font-black text-cyan-200">1 km</span>
+            <input type="range" min={1} max={100} value={radiusKm} onChange={(e) => setRadiusKm(Number(e.target.value))}
+              aria-label="Promień wyszukiwania w kilometrach" className="w-full accent-cyan-300" />
+            <span className="shrink-0 rounded-full bg-cyan-300 px-2 py-0.5 text-[10px] font-black text-slate-950">{radiusKm} km</span>
+          </div>
+        </div>
+      )}
 
       {selectedPin && !gameMode && (
         <article className="rounded-2xl border border-cyan-300/30 bg-slate-950 p-3 text-white">

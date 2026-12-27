@@ -294,7 +294,7 @@ export default function App() {
     }
   }, [smsPremiumEnabled]);
   const [selectedPinJobId, setSelectedPinJobId] = useState<string | null>(null);
-  const [mapViewMode, setMapViewMode] = useState<'GLOBE' | 'MAP'>('MAP');
+  const [mapViewMode, setMapViewMode] = useState<'GLOBE' | 'MAP'>('GLOBE');
   const [showAvatarShop, setShowAvatarShop] = useState(false);
   const [showTranslator, setShowTranslator] = useState(false);
   const [activePillar, setActivePillar] = useState<WorldPillar>('ZLECENIA');
@@ -3082,7 +3082,7 @@ export default function App() {
                 <div className="space-y-2">
                   <button type="button" onClick={() => setMapViewMode('MAP')}
                     className="rounded-full bg-gradient-to-r from-cyan-400 to-sky-500 px-3 py-1 text-[10.5px] font-black text-slate-950 shadow cursor-pointer">
-                    ← Wróć do czystej mapki
+                    Mapa Google / ulica z awatarem →
                   </button>
                 <WorldGlobe3D
                   jobs={mapVisibleJobs}
