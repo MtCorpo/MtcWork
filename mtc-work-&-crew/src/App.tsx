@@ -118,6 +118,7 @@ import {
 import { BlikBanner } from './components/BlikBanner';
 import { BlikPaymentModal } from './components/BlikPaymentPanel';
 import { MtcCleanMap } from './components/MtcCleanMap';
+import { MtcDigitalCity, MtcNavDrawer, type CityCategory } from './components/MtcDigitalCity';
 import { MtcContactProfile, MTC_CONTACT_PHONE, MTC_CONTACT_PHONE_DISPLAY, MTC_CONTACT_EMAIL } from './components/MtcContactProfile';
 import { ChatNegotiationModal } from './components/ChatNegotiationModal';
 import { ReviewModal } from './components/ReviewModal';
@@ -294,7 +295,7 @@ export default function App() {
     }
   }, [smsPremiumEnabled]);
   const [selectedPinJobId, setSelectedPinJobId] = useState<string | null>(null);
-  const [mapViewMode, setMapViewMode] = useState<'GLOBE' | 'MAP'>('GLOBE');
+  const [mapViewMode, setMapViewMode] = useState<'GLOBE' | 'MAP' | 'CITY'>('GLOBE');
   const [showAvatarShop, setShowAvatarShop] = useState(false);
   const [showTranslator, setShowTranslator] = useState(false);
   const [activePillar, setActivePillar] = useState<WorldPillar>('ZLECENIA');
@@ -3078,12 +3079,48 @@ export default function App() {
             <>
               {/* Czysta mapka Leaflet/OSM (bez klucza Google); glob 3D jako widok dodatkowy.
                   Marketplace awatara jest w menu, nie na stronie głównej. */}
-              {mapViewMode === 'GLOBE' ? (
+              {mapViewMode === 'CITY' ? (
+                <MtcDigitalCity
+                  jobs={filteredJobs}
+                  catalogItems={GLOBAL_CATALOG_ITEMS}
+                  searchQuery={searchQuery}
+                  onSearchChange={(q) => { setSearchQuery(q); setCarouselIdx(0); }}
+                  onChangePillar={(pillar) => { setActivePillar(pillar); setSelectedPinJobId(null); setCarouselIdx(0); }}
+                  userLocation={userLocation}
+                  onSelectJob={(job) => setSelectedPinJobId(job.id)}
+                  onChatJob={handleOpenChat}
+                  onChatCatalog={handleOpenCatalogChat}
+                  nav={{
+                    onOpenGlobe: () => setMapViewMode('GLOBE'),
+                    onOpenGoogleMap: () => setMapViewMode('MAP'),
+                    onOpenCity: () => setMapViewMode('CITY'),
+                    onCategory: (c: CityCategory) => { if (c !== 'ZWIEDZANIE') setActivePillar(c); setMapViewMode('CITY'); },
+                    activeModule,
+                    onModule: (m) => { setActiveModule(m); setCarouselIdx(0); },
+                    onAvatarShop: () => setShowAvatarShop(true),
+                  }}
+                />
+              ) : mapViewMode === 'GLOBE' ? (
                 <div className="space-y-2">
-                  <button type="button" onClick={() => setMapViewMode('MAP')}
-                    className="rounded-full bg-gradient-to-r from-cyan-400 to-sky-500 px-3 py-1 text-[10.5px] font-black text-slate-950 shadow cursor-pointer">
-                    Mapa Google / ulica z awatarem →
-                  </button>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <MtcNavDrawer
+                      onOpenGlobe={() => setMapViewMode('GLOBE')}
+                      onOpenGoogleMap={() => setMapViewMode('MAP')}
+                      onOpenCity={() => setMapViewMode('CITY')}
+                      onCategory={(c: CityCategory) => { if (c !== 'ZWIEDZANIE') setActivePillar(c); setMapViewMode('CITY'); }}
+                      activeModule={activeModule}
+                      onModule={(m) => { setActiveModule(m); setCarouselIdx(0); }}
+                      onAvatarShop={() => setShowAvatarShop(true)}
+                    />
+                    <button type="button" onClick={() => setMapViewMode('CITY')}
+                      className="rounded-full bg-gradient-to-r from-emerald-400 to-cyan-500 px-3 py-1.5 text-[10.5px] font-black text-slate-950 shadow cursor-pointer">
+                      Miasto cyfrowe · ulica z awatarem →
+                    </button>
+                    <button type="button" onClick={() => setMapViewMode('MAP')}
+                      className="rounded-full bg-gradient-to-r from-cyan-400 to-sky-500 px-3 py-1.5 text-[10.5px] font-black text-slate-950 shadow cursor-pointer">
+                      Mapa Google / ulica z awatarem →
+                    </button>
+                  </div>
                 <WorldGlobe3D
                   jobs={mapVisibleJobs}
                   catalogItems={GLOBAL_CATALOG_ITEMS}
@@ -3156,6 +3193,22 @@ export default function App() {
                 />
                 </div>
               ) : (
+                <div className="space-y-2">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <MtcNavDrawer
+                      onOpenGlobe={() => setMapViewMode('GLOBE')}
+                      onOpenGoogleMap={() => setMapViewMode('MAP')}
+                      onOpenCity={() => setMapViewMode('CITY')}
+                      onCategory={(c: CityCategory) => { if (c !== 'ZWIEDZANIE') setActivePillar(c); setMapViewMode('CITY'); }}
+                      activeModule={activeModule}
+                      onModule={(m) => { setActiveModule(m); setCarouselIdx(0); }}
+                      onAvatarShop={() => setShowAvatarShop(true)}
+                    />
+                    <button type="button" onClick={() => setMapViewMode('CITY')}
+                      className="rounded-full bg-gradient-to-r from-emerald-400 to-cyan-500 px-3 py-1.5 text-[10.5px] font-black text-slate-950 shadow cursor-pointer">
+                      Miasto cyfrowe · ulica z awatarem →
+                    </button>
+                  </div>
                 <MtcCleanMap
                   jobs={mapVisibleJobs}
                   catalogItems={GLOBAL_CATALOG_ITEMS}
@@ -3169,6 +3222,7 @@ export default function App() {
                   onPinClick={(job) => setSelectedPinJobId(job.id)}
                   onOpenGlobe={() => setMapViewMode('GLOBE')}
                 />
+                </div>
               )}
 
               <MtcWorkNavigationOverlay
