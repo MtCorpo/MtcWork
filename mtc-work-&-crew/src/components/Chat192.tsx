@@ -14,6 +14,30 @@ import { Bot, Send, Mail, HeartPulse, FileSignature, Languages, Calculator } fro
 type Lang = 'pl' | 'en' | 'de' | 'ua' | 'es' | 'zh';
 const WAVE1: Lang[] = ['pl', 'en', 'de', 'ua', 'es', 'zh'];
 
+// Language bridge for the globe labels (WorldGlobe3D): the chat choice is
+// persisted in localStorage 'mtc-lang' and broadcast as 'mtc-lang-change'.
+function readStoredLang(): Lang {
+  try {
+    const saved =
+      window.localStorage.getItem('mtc-lang') ?? window.localStorage.getItem('mtc_chat_lang_v1');
+    return saved === 'pl' || saved === 'en' || saved === 'de' || saved === 'ua' || saved === 'es' || saved === 'zh'
+      ? saved
+      : 'pl';
+  } catch {
+    return 'pl';
+  }
+}
+
+function publishLang(l: Lang) {
+  try {
+    window.localStorage.setItem('mtc-lang', l);
+    window.localStorage.setItem('mtc_chat_lang_v1', l);
+  } catch {
+    // Ignore storage errors; the event below still updates this tab.
+  }
+  window.dispatchEvent(new CustomEvent<Lang>('mtc-lang-change', { detail: l }));
+}
+
 const ADMIN = {
   emailB2B: 'mtcgrupa@hotmail.com',
   phone: '663551361',
@@ -429,7 +453,7 @@ function fmtEur(n: number): string {
 }
 
 export const Chat192: React.FC = () => {
-  const [lang, setLang] = React.useState<Lang>('pl');
+  const [lang, setLang] = React.useState<Lang>(() => readStoredLang());
   const [input, setInput] = React.useState('');
   const [started, setStarted] = React.useState(false);
   const [countryCode, setCountryCode] = React.useState('PL');
@@ -446,7 +470,7 @@ export const Chat192: React.FC = () => {
   const [transTarget, setTransTarget] = React.useState<Lang>('en');
   const [transOut, setTransOut] = React.useState<string | null>(null);
   const [msgs, setMsgs] = React.useState<{ from: 'ziomek' | 'client'; text: string }[]>([
-    { from: 'ziomek', text: UI.pl.hello },
+    { from: 'ziomek', text: UI[lang].hello },
   ]);
 
   const ui = UI[lang];
@@ -454,6 +478,7 @@ export const Chat192: React.FC = () => {
 
   const resetChat = (l: Lang, extra?: string) => {
     setLang(l);
+    publishLang(l);
     setMsgs([
       { from: 'ziomek', text: UI[l].hello },
       ...(extra ? [{ from: 'ziomek' as const, text: extra }] : []),

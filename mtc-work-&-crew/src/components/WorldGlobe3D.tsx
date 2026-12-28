@@ -4,7 +4,6 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import {
   BedDouble,
-  Bookmark,
   Briefcase,
   Bus,
   ChevronLeft,
@@ -12,11 +11,9 @@ import {
   Crosshair,
   Eye,
   EyeOff,
-  Footprints,
   Globe,
   Map as MapIcon,
   Maximize2,
-  MessageSquare,
   Minimize2,
   Minus,
   Orbit,
@@ -26,8 +23,6 @@ import {
   PlusCircle,
   Search,
   Sparkles,
-  Star,
-  Users,
   X,
 } from 'lucide-react';
 import { AnnouncementModule, JobItem } from '../types/jobs';
@@ -37,14 +32,10 @@ import {
   type WorldPillar,
   WORLD_COUNTRY_OPTIONS,
 } from '../data/globalCatalog';
-import { POLAND_VOIVODESHIPS_GEO, VoivodeshipCrest } from '../data/polandVoivodeships';
+import { POLAND_VOIVODESHIPS_GEO } from '../data/polandVoivodeships';
+import mtcPinsData from '../data/mtcPins.json';
 import { createEarthTextures, createMoonTexture } from '../lib/earthTextures';
-import {
-  createGalaxyEnvironment,
-  type ConstellationLabelNode,
-} from '../lib/galaxyField';
-import { GIG_MODE_META } from '../lib/gigRules';
-import { CountryFlag } from './CountryFlag';
+import { createGalaxyEnvironment } from '../lib/galaxyField';
 
 export type GlobeCountryFilter = WorldCountryCode;
 export type ZoomScaleStage = 'GALAXY' | 'CONSTELLATIONS' | 'EARTH' | 'STREET';
@@ -88,30 +79,22 @@ interface WorldGlobe3DProps {
 
 interface GlobeDisplayPin {
   id: string;
-  kind: 'JOB' | 'WORKER' | 'STAY' | 'TRANSIT';
   title: string;
-  subtitle: string;
-  hostName: string;
   city: string;
-  countryCode: Exclude<WorldCountryCode, 'ALL'>;
-  badgePrice: string;
-  fullPrice: string;
+  country: string;
   lat: number;
   lng: number;
-  phone?: string;
-  isTop: boolean;
-  ratingText: string;
-  job?: JobItem;
-  catalogItem?: GlobalCatalogEntry;
+  isRegionHub: boolean;
 }
 
-interface HubNode {
+interface MtcPinRaw {
   id: string;
-  country: Exclude<WorldCountryCode, 'ALL'>;
-  label: string;
+  typ: string;
+  miasto: string;
+  kraj: string;
   lat: number;
   lng: number;
-  color: number;
+  tytul_ogloszenia: string;
 }
 
 interface ArcPulseItem {
@@ -136,6 +119,169 @@ interface SatelliteItem {
   tiltZ: number;
 }
 
+// Wave-1 UI languages, shared with Chat192: the chat writes localStorage
+// 'mtc-lang' + dispatches 'mtc-lang-change'; App's own key 'mtc_lang_v1'
+// (pl/en/de/fr/nl/se/no) is the fallback before the chat is opened.
+type GlobeLang = 'pl' | 'en' | 'de' | 'ua' | 'es' | 'zh';
+
+interface GlobeUi {
+  mtcAnnouncements: string;
+  offersInDevelopment: string;
+  willCall: string;
+  offersCount: string;
+  prev: string;
+  next: string;
+  switchAnnouncements: string;
+  localOneDay: string;
+  jobs: string;
+  stays: string;
+  transport: string;
+  giveWork: string;
+  lookingForWork: string;
+  searchCity: string;
+  voivodeship: string;
+  zoomIn: string;
+  zoomOut: string;
+  cosmicView: string;
+  openMap: string;
+  centerLocal: string;
+  addAnnouncement: string;
+  toggleLabels: string;
+  toggleSpin: string;
+  fullscreen: string;
+  closeFullscreen: string;
+  closeCard: string;
+  rotateLeft: string;
+  rotateRight: string;
+  orbitSlider: string;
+  streetPrompt: string;
+  constellationNote: string;
+  galaxyNote: string;
+  jumpedTo: string;
+}
+
+const GLOBE_UI: Record<GlobeLang, GlobeUi> = {
+  pl: {
+    mtcAnnouncements: 'Ogłoszenia MTC', offersInDevelopment: 'oferty w trakcie rozwoju',
+    willCall: 'kiedyś zadzwonimy', offersCount: '{n} ofert', prev: 'Poprzednie', next: 'Następne',
+    switchAnnouncements: 'Przełącz ogłoszenia', localOneDay: 'Praca lokalna, jednodniowa — np. montaż półki',
+    jobs: 'Zlecenia', stays: 'Noclegi', transport: 'Komunikacja', giveWork: 'Dam pracę', lookingForWork: 'Szukam',
+    searchCity: 'Wpisz miasto (np. Berlin, Madryt…)', voivodeship: 'Województwo',
+    zoomIn: 'Przybliż', zoomOut: 'Oddal', cosmicView: 'Gwiazdozbiory / Galaktyka', openMap: 'Mapa Google Live',
+    centerLocal: 'Polska / GPS', addAnnouncement: 'Dodaj ogłoszenie', toggleLabels: 'Pokaż lub ukryj etykiety',
+    toggleSpin: 'Włącz/zatrzymaj obrót globusu', fullscreen: 'Pełny ekran 3D', closeFullscreen: 'Zamknij tryb pełnoekranowy',
+    closeCard: 'Zamknij kartę', rotateLeft: 'Obróć globus w lewo', rotateRight: 'Obróć globus w prawo',
+    orbitSlider: 'Obrót globusu i przegląd świata', streetPrompt: 'Wejdź do Google Maps (widok miast)',
+    constellationNote: 'Widok gwiazdozbiorów', galaxyNote: 'Widok galaktyki — Droga Mleczna', jumpedTo: 'Przeskoczono: {city}',
+  },
+  en: {
+    mtcAnnouncements: 'MTC announcements', offersInDevelopment: 'offers in development',
+    willCall: "we'll call someday", offersCount: '{n} offers', prev: 'Previous', next: 'Next',
+    switchAnnouncements: 'Switch announcements', localOneDay: 'Local one-day work — e.g. assembling a shelf',
+    jobs: 'Jobs', stays: 'Stays', transport: 'Transport', giveWork: 'I offer work', lookingForWork: 'I look for work',
+    searchCity: 'Type a city (e.g. Berlin, Madrid…)', voivodeship: 'Voivodeship',
+    zoomIn: 'Zoom in', zoomOut: 'Zoom out', cosmicView: 'Constellations / Galaxy', openMap: 'Google Live Map',
+    centerLocal: 'Poland / GPS', addAnnouncement: 'Add announcement', toggleLabels: 'Show or hide labels',
+    toggleSpin: 'Start/stop globe rotation', fullscreen: 'Fullscreen 3D', closeFullscreen: 'Close fullscreen',
+    closeCard: 'Close card', rotateLeft: 'Rotate globe left', rotateRight: 'Rotate globe right',
+    orbitSlider: 'Globe rotation', streetPrompt: 'Open Google Maps (city view)',
+    constellationNote: 'Constellation view', galaxyNote: 'Galaxy view — Milky Way', jumpedTo: 'Jumped to: {city}',
+  },
+  de: {
+    mtcAnnouncements: 'MTC-Anzeigen', offersInDevelopment: 'Angebote in Entwicklung',
+    willCall: 'wir rufen irgendwann an', offersCount: '{n} Angebote', prev: 'Zurück', next: 'Weiter',
+    switchAnnouncements: 'Anzeigen wechseln', localOneDay: 'Lokale Tagesarbeit — z. B. ein Regal montieren',
+    jobs: 'Aufträge', stays: 'Unterkünfte', transport: 'Transport', giveWork: 'Arbeit anbieten', lookingForWork: 'Arbeit suchen',
+    searchCity: 'Stadt eingeben (z. B. Berlin, Madrid…)', voivodeship: 'Woiwodschaft',
+    zoomIn: 'Vergrößern', zoomOut: 'Verkleinern', cosmicView: 'Sternbilder / Galaxie', openMap: 'Google Live-Karte',
+    centerLocal: 'Polen / GPS', addAnnouncement: 'Anzeige hinzufügen', toggleLabels: 'Beschriftungen ein-/ausblenden',
+    toggleSpin: 'Globusdrehung starten/stoppen', fullscreen: 'Vollbild 3D', closeFullscreen: 'Vollbild schließen',
+    closeCard: 'Karte schließen', rotateLeft: 'Globus nach links drehen', rotateRight: 'Globus nach rechts drehen',
+    orbitSlider: 'Globusdrehung', streetPrompt: 'Google Maps öffnen (Stadtansicht)',
+    constellationNote: 'Sternbild-Ansicht', galaxyNote: 'Galaxie-Ansicht — Milchstraße', jumpedTo: 'Gesprungen zu: {city}',
+  },
+  ua: {
+    mtcAnnouncements: 'Оголошення MTC', offersInDevelopment: 'пропозиції в розробці',
+    willCall: 'колись зателефонуємо', offersCount: '{n} пропозицій', prev: 'Попереднє', next: 'Наступне',
+    switchAnnouncements: 'Перемикати оголошення', localOneDay: 'Локальна одноденна робота — напр. монтаж полиці',
+    jobs: 'Завдання', stays: 'Ночівлі', transport: 'Транспорт', giveWork: 'Даю роботу', lookingForWork: 'Шукаю',
+    searchCity: 'Введіть місто (напр. Берлін, Мадрид…)', voivodeship: 'Воєводство',
+    zoomIn: 'Наблизити', zoomOut: 'Віддалити', cosmicView: 'Сузір’я / Галактика', openMap: 'Карта Google Live',
+    centerLocal: 'Польща / GPS', addAnnouncement: 'Додати оголошення', toggleLabels: 'Показати або сховати підписи',
+    toggleSpin: 'Увімкнути/зупинити обертання глобуса', fullscreen: 'Повний екран 3D', closeFullscreen: 'Закрити повний екран',
+    closeCard: 'Закрити картку', rotateLeft: 'Обернути глобус ліворуч', rotateRight: 'Обернути глобус праворуч',
+    orbitSlider: 'Обертання глобуса', streetPrompt: 'Відкрити Google Maps (вид міста)',
+    constellationNote: 'Вид сузір’їв', galaxyNote: 'Вид галактики — Чумацький Шлях', jumpedTo: 'Перехід до: {city}',
+  },
+  es: {
+    mtcAnnouncements: 'Anuncios MTC', offersInDevelopment: 'ofertas en desarrollo',
+    willCall: 'algún día llamaremos', offersCount: '{n} ofertas', prev: 'Anterior', next: 'Siguiente',
+    switchAnnouncements: 'Cambiar anuncios', localOneDay: 'Trabajo local de un día — p. ej. montar una estantería',
+    jobs: 'Trabajos', stays: 'Alojamientos', transport: 'Transporte', giveWork: 'Ofrezco trabajo', lookingForWork: 'Busco trabajo',
+    searchCity: 'Escribe una ciudad (p. ej. Berlín, Madrid…)', voivodeship: 'Voivodato',
+    zoomIn: 'Acercar', zoomOut: 'Alejar', cosmicView: 'Constelaciones / Galaxia', openMap: 'Mapa Google Live',
+    centerLocal: 'Polonia / GPS', addAnnouncement: 'Añadir anuncio', toggleLabels: 'Mostrar u ocultar etiquetas',
+    toggleSpin: 'Iniciar/detener la rotación del globo', fullscreen: 'Pantalla completa 3D', closeFullscreen: 'Cerrar pantalla completa',
+    closeCard: 'Cerrar tarjeta', rotateLeft: 'Girar el globo a la izquierda', rotateRight: 'Girar el globo a la derecha',
+    orbitSlider: 'Rotación del globo', streetPrompt: 'Abrir Google Maps (vista de ciudad)',
+    constellationNote: 'Vista de constelaciones', galaxyNote: 'Vista de la galaxia — Vía Láctea', jumpedTo: 'Saltado a: {city}',
+  },
+  zh: {
+    mtcAnnouncements: 'MTC 公告', offersInDevelopment: '优惠开发中',
+    willCall: '我们将来会打电话', offersCount: '{n} 个优惠', prev: '上一个', next: '下一个',
+    switchAnnouncements: '切换公告', localOneDay: '本地一日工作 — 例如安装架子',
+    jobs: '工作', stays: '住宿', transport: '交通', giveWork: '我提供工作', lookingForWork: '我找工作',
+    searchCity: '输入城市（例如柏林、马德里…）', voivodeship: '省',
+    zoomIn: '放大', zoomOut: '缩小', cosmicView: '星座 / 星系', openMap: 'Google 实时地图',
+    centerLocal: '波兰 / GPS', addAnnouncement: '添加公告', toggleLabels: '显示或隐藏标签',
+    toggleSpin: '启动/停止地球旋转', fullscreen: '全屏 3D', closeFullscreen: '关闭全屏',
+    closeCard: '关闭卡片', rotateLeft: '向左旋转地球', rotateRight: '向右旋转地球',
+    orbitSlider: '地球旋转', streetPrompt: '打开 Google 地图（城市视图）',
+    constellationNote: '星座视图', galaxyNote: '星系视图 — 银河', jumpedTo: '已跳转到：{city}',
+  },
+};
+
+function normalizeGlobeLang(value: string | null | undefined): GlobeLang | null {
+  if (!value) return null;
+  const v = value.toLowerCase();
+  if (v === 'uk') return 'ua';
+  return v === 'pl' || v === 'en' || v === 'de' || v === 'ua' || v === 'es' || v === 'zh' ? v : null;
+}
+
+function readGlobeLang(): GlobeLang {
+  try {
+    return (
+      normalizeGlobeLang(window.localStorage.getItem('mtc-lang')) ??
+      normalizeGlobeLang(window.localStorage.getItem('mtc_chat_lang_v1')) ??
+      normalizeGlobeLang(window.localStorage.getItem('mtc_lang_v1')) ??
+      'pl'
+    );
+  } catch {
+    return 'pl';
+  }
+}
+
+// Region-hub capitals: the only pins (besides the selected / most-central
+// one) that may carry a text label on the globe.
+const REGION_HUB_CITIES = new Set([
+  'Berlin', 'Madryt', 'Paryż', 'Amsterdam', 'Londyn', 'Kijów', 'Tokio',
+  'Pekin', 'Waszyngton', 'Kair', 'Brasília', 'Canberra',
+]);
+
+// Globe markers: ONLY the 192 MTC capital announcements from mtcPins.json.
+// Old job/catalog price badges (125 GBP, 200 ZŁ, …) never reach the globe.
+const CAPITAL_PINS: GlobeDisplayPin[] = (mtcPinsData as MtcPinRaw[])
+  .filter((pin) => pin.typ === 'stolica')
+  .map((pin) => ({
+    id: pin.id,
+    title: pin.tytul_ogloszenia,
+    city: pin.miasto,
+    country: pin.kraj,
+    lat: pin.lat,
+    lng: pin.lng,
+    isRegionHub: REGION_HUB_CITIES.has(pin.miasto),
+  }));
+
 const GLOBE_RADIUS = 1.62;
 const DEFAULT_CAMERA_DIST = 4.35;
 const CONSTELLATIONS_CAMERA_DIST = 9.2;
@@ -143,17 +289,6 @@ const GALAXY_CAMERA_DIST = 16.5;
 const MIN_CAMERA_DIST = 2.02;
 const MAX_CAMERA_DIST = 21.5;
 const BASE_SPIN_RAD_PER_SEC = 0.12;
-
-const HUB_NODES: HubNode[] = [
-  { id: 'hub-pl', country: 'PL', label: 'Polska', lat: 52.0, lng: 19.3, color: 0xfbbf24 },
-  { id: 'hub-de', country: 'DE', label: 'Niemcy • Berlin', lat: 52.52, lng: 13.4, color: 0x22d3ee },
-  { id: 'hub-es', country: 'ES', label: 'Hiszpania • Madryt', lat: 40.42, lng: -3.7, color: 0xa78bfa },
-  { id: 'hub-fr', country: 'FR', label: 'Francja • Paryż', lat: 48.85, lng: 2.35, color: 0x38bdf8 },
-  { id: 'hub-nl', country: 'NL', label: 'NL • Amsterdam', lat: 52.37, lng: 4.9, color: 0x22d3ee },
-  { id: 'hub-gb', country: 'GB', label: 'UK • Londyn', lat: 51.51, lng: -0.13, color: 0xfbbf24 },
-  { id: 'hub-us', country: 'US', label: 'USA • Nowy Jork', lat: 40.71, lng: -74.0, color: 0x22d3ee },
-  { id: 'hub-jp', country: 'JP', label: 'Japonia • Tokio', lat: 35.69, lng: 139.69, color: 0xf59e0b },
-];
 
 const CITY_JUMP_PRESETS: Array<{ name: string; region: string; lat: number; lng: number; zoomDist: number }> = [
   { name: 'Olkusz', region: 'Małopolskie', lat: 50.2812, lng: 19.5597, zoomDist: 2.2 },
@@ -180,15 +315,6 @@ const CITY_JUMP_PRESETS: Array<{ name: string; region: string; lat: number; lng:
   { name: 'Londyn', region: 'UK', lat: 51.51, lng: -0.13, zoomDist: 2.35 },
   { name: 'Nowy Jork', region: 'USA', lat: 40.71, lng: -74.0, zoomDist: 2.55 },
   { name: 'Tokio', region: 'Japonia', lat: 35.69, lng: 139.69, zoomDist: 2.55 },
-];
-
-const EXTRA_GLOBAL_LINKS: Array<[number, number, number]> = [
-  [59.33, 18.07, 0xffb347],
-  [59.91, 10.75, 0x22d3ee],
-  [41.9, 12.5, 0xa78bfa],
-  [-33.87, 151.21, 0x38bdf8],
-  [40.71, -74.0, 0x22d3ee],
-  [35.69, 139.69, 0xfbbf24],
 ];
 
 const _vecA = new THREE.Vector3();
@@ -300,10 +426,7 @@ export const WorldGlobe3D: React.FC<WorldGlobe3DProps> = ({
   const mountRef = useRef<HTMLDivElement | null>(null);
   const overlayRef = useRef<HTMLDivElement | null>(null);
   const pinElsRef = useRef<Map<string, HTMLButtonElement>>(new Map());
-  const hubElsRef = useRef<Map<string, HTMLButtonElement>>(new Map());
-  const voivElsRef = useRef<Map<string, HTMLButtonElement>>(new Map());
-  const constellationElsRef = useRef<Map<string, HTMLButtonElement>>(new Map());
-  const cardTouchStartXRef = useRef<number | null>(null);
+  const pinLabelElsRef = useRef<Map<string, HTMLSpanElement>>(new Map());
   const countryFocusRef = useRef<GlobeCountryFilter>(countryFocus);
   const polandModeRef = useRef(countryFocus === 'PL');
 
@@ -325,7 +448,6 @@ export const WorldGlobe3D: React.FC<WorldGlobe3DProps> = ({
   const isDraggingRef = useRef(false);
   const resumeSpinAtRef = useRef(0);
   const activeStageRef = useRef<ZoomScaleStage>('EARTH');
-  const constellationNodesRef = useRef<ConstellationLabelNode[]>([]);
   const onSwitchToStreetRef = useRef(onSwitchToGoogleMap);
   const streetHandoffFiredRef = useRef(false);
 
@@ -336,66 +458,29 @@ export const WorldGlobe3D: React.FC<WorldGlobe3DProps> = ({
   const [activeStage, setActiveStage] = useState<ZoomScaleStage>('EARTH');
   const [zoomPercent, setZoomPercent] = useState(100);
   const [orbitSliderDeg, setOrbitSliderDeg] = useState(14);
-  const [selectedCatalogId, setSelectedCatalogId] = useState<string | null>(null);
-  const [constellationNodes, setConstellationNodes] = useState<ConstellationLabelNode[]>([]);
+  const [selectedPinId, setSelectedPinId] = useState<string | null>(null);
+  const [globeLang, setGlobeLang] = useState<GlobeLang>(() => readGlobeLang());
+  const ui = GLOBE_UI[globeLang];
+  const uiRef = useRef(ui);
+  uiRef.current = ui;
   const [activeSectorNote, setActiveSectorNote] = useState<string | null>(null);
   const [cityQuery, setCityQuery] = useState('');
   const [cityMenuOpen, setCityMenuOpen] = useState(false);
 
-  // Build unified pins shown on the 3D globe based on active pillar
-  const displayPins = useMemo<GlobeDisplayPin[]>(() => {
-    if (activePillar === 'ZLECENIA') {
-      return jobs.slice(0, 40).map((job, idx) => {
-        const rating = getRatingSummary(job.counterpartyName);
-        const rawCountry = (job as JobItem & { worldCountry?: Exclude<WorldCountryCode, 'ALL'> })
-          .worldCountry;
-        const cCode: Exclude<WorldCountryCode, 'ALL'> =
-          rawCountry || (job.countryCode as Exclude<WorldCountryCode, 'ALL'>) || 'PL';
-        return {
-          id: job.id,
-          kind: job.moduleType === 'SZUKAM_ZAJECIA' ? 'WORKER' : 'JOB',
-          title: job.title,
-          subtitle: job.gigMode ? GIG_MODE_META[job.gigMode].shortLabel : 'Praca na chwilę',
-          hostName: job.counterpartyName,
-          city: job.city,
-          countryCode: cCode,
-          badgePrice: job.priceLabel.split('/')[0].trim(),
-          fullPrice: job.priceLabel,
-          lat: job.lat,
-          lng: job.lng,
-          phone: job.contactPhone,
-          isTop: idx < 3 || Number(rating.avg) >= 4.9,
-          ratingText: rating.avg,
-          job,
-        };
-      });
-    }
-
-    return catalogItems
-      .filter((item) => item.pillar === activePillar)
-      .map((item) => ({
-        id: item.id,
-        kind: activePillar === 'NOCLEGI' ? 'STAY' : 'TRANSIT',
-        title: item.title,
-        subtitle: item.subtitle,
-        hostName: item.hostName,
-        city: item.city,
-        countryCode: item.countryCode,
-        badgePrice: item.priceLabel.split('/')[0].trim(),
-        fullPrice: item.priceLabel,
-        lat: item.lat,
-        lng: item.lng,
-        phone: item.phone,
-        isTop: item.rating >= 4.85,
-        ratingText: item.rating.toFixed(1),
-        catalogItem: item,
-      }));
-  }, [activePillar, jobs, catalogItems, getRatingSummary]);
+  // Globe shows only MTC capital announcements (192), whatever the pillar;
+  // jobs/catalogItems props remain for App compatibility and feed the lists
+  // below the globe, never price badges on it.
+  void jobs;
+  void catalogItems;
+  void savedIds;
+  void getRatingSummary;
+  const displayPins = CAPITAL_PINS;
 
   const pinsRef = useRef<GlobeDisplayPin[]>(displayPins);
   pinsRef.current = displayPins;
 
-  const effectiveSelectedId = activePillar === 'ZLECENIA' ? selectedJobId : selectedCatalogId;
+  void selectedJobId;
+  const effectiveSelectedId = selectedPinId;
   selectedIdRef.current = effectiveSelectedId;
   userLocRef.current = userLocation;
   autoSpinRef.current = autoSpin;
@@ -416,10 +501,10 @@ export const WorldGlobe3D: React.FC<WorldGlobe3DProps> = ({
     const q = cityQuery.trim().toLowerCase();
     const dynamicCities = displayPins.map((p) => ({
       name: p.city,
-      region: p.countryCode,
+      region: p.country,
       lat: p.lat,
       lng: p.lng,
-      zoomDist: 2.22,
+      zoomDist: 2.38,
     }));
     const merged: typeof CITY_JUMP_PRESETS = [];
     const seen = new Set<string>();
@@ -429,16 +514,39 @@ export const WorldGlobe3D: React.FC<WorldGlobe3DProps> = ({
       seen.add(key);
       merged.push(c);
     }
-    if (!q) return merged.slice(0, 8);
+    if (!q) {
+      const hubs = displayPins
+        .filter((pin) => pin.isRegionHub)
+        .map((pin) => ({ name: pin.city, region: pin.country, lat: pin.lat, lng: pin.lng, zoomDist: 2.38 }));
+      return [...hubs, ...merged].filter((c, i, arr) => arr.findIndex((x) => x.name === c.name) === i).slice(0, 8);
+    }
     return merged
       .filter((c) => c.name.toLowerCase().includes(q) || c.region.toLowerCase().includes(q))
       .slice(0, 8);
   }, [cityQuery, displayPins]);
 
-  // Clear catalog selection when switching pillars
+  // Follow the chat/App language: custom event from Chat192, storage events
+  // from other tabs, and a light poll for same-tab App language changes.
   useEffect(() => {
-    setSelectedCatalogId(null);
-  }, [activePillar]);
+    const sync = () => setGlobeLang((prev) => {
+      const next = readGlobeLang();
+      return next === prev ? prev : next;
+    });
+    const onCustom = (ev: Event) => {
+      const next = normalizeGlobeLang((ev as CustomEvent<string>).detail);
+      if (next) setGlobeLang(next);
+      else sync();
+    };
+    window.addEventListener('mtc-lang-change', onCustom);
+    window.addEventListener('storage', sync);
+    const timer = window.setInterval(sync, 1000);
+    sync();
+    return () => {
+      window.removeEventListener('mtc-lang-change', onCustom);
+      window.removeEventListener('storage', sync);
+      window.clearInterval(timer);
+    };
+  }, []);
 
   const handlePinSelectRef = useRef<(pin: GlobeDisplayPin) => void>(() => {});
 
@@ -487,7 +595,7 @@ export const WorldGlobe3D: React.FC<WorldGlobe3DProps> = ({
   useEffect(() => {
     if (!isExpanded) return;
     if (!selectedIdRef.current && pinsRef.current.length > 0) {
-      const first = pinsRef.current[0];
+      const first = pinsRef.current.find((pin) => pin.city === 'Berlin') ?? pinsRef.current[0];
       if (first) {
         handlePinSelectRef.current(first);
       }
@@ -513,7 +621,7 @@ export const WorldGlobe3D: React.FC<WorldGlobe3DProps> = ({
     flyTargetRef.current = { pos };
     if (countryFocus === 'PL') {
       setAutoSpin(false);
-      setActiveSectorNote('Polska — 16 województw (kliknij herb)');
+      setActiveSectorNote(`${uiRef.current.mtcAnnouncements} · ${CAPITAL_PINS.length}`);
       window.setTimeout(() => setActiveSectorNote(null), 2600);
     }
   }, [countryFocus]);
@@ -539,66 +647,27 @@ export const WorldGlobe3D: React.FC<WorldGlobe3DProps> = ({
     group.lookAt(_lookTarget.copy(pos).multiplyScalar(2));
   }, [userLocation]);
 
-  // Rebuild luminous routes, traveling light pulses & surface beacons
+  // Pulsing surface beacons (Three.js) at region-hub capitals + the selected
+  // pin. No arc lines: the globe stays clean, only announcement markers.
   useEffect(() => {
-    const rebuildArcs = () => {
+    const rebuildBeacons = () => {
       const group = arcsGroupRef.current;
       if (!group) return;
-
       disposeGroupResources(group);
       pulsesRef.current = [];
-      beaconsRef.current = [];
-
-      const hubOrigin = latLngToVector3(50.2812, 19.5597, GLOBE_RADIUS + 0.015, new THREE.Vector3());
-      const newPulses: ArcPulseItem[] = [];
       const newBeacons: BeaconRingItem[] = [];
-
-      const pulseGeoShared = new THREE.SphereGeometry(0.032, 8, 8);
-      const dotGeoShared = new THREE.SphereGeometry(0.026, 8, 8);
       const beaconRingGeo = new THREE.RingGeometry(0.038, 0.072, 24);
-
-      const addArcWithPulse = (
-        a: THREE.Vector3,
-        b: THREE.Vector3,
-        colorHex: number,
-        lift: number,
-        opacity: number,
-        speed: number,
-        phase: number
-      ) => {
-        const mid = new THREE.Vector3().addVectors(a, b).multiplyScalar(0.5);
-        mid.normalize().multiplyScalar(GLOBE_RADIUS + lift);
-        const curve = new THREE.QuadraticBezierCurve3(a.clone(), mid, b.clone());
-        const pts = curve.getPoints(32);
-        const geo = new THREE.BufferGeometry().setFromPoints(pts);
-        const mat = new THREE.LineBasicMaterial({ color: colorHex, transparent: true, opacity });
-        group.add(new THREE.Line(geo, mat));
-
-        const pulseMesh = new THREE.Mesh(
-          pulseGeoShared.clone(),
-          new THREE.MeshBasicMaterial({
-            color: colorHex,
-            transparent: true,
-            opacity: 0.95,
-            blending: THREE.AdditiveBlending,
-            depthWrite: false,
-          })
-        );
-        pulseMesh.position.copy(a);
-        group.add(pulseMesh);
-        newPulses.push({ curve, dot: pulseMesh, speed, phase });
-      };
-
-      const addSurfaceBeacon = (pos: THREE.Vector3, colorHex: number, phase: number, speed: number) => {
+      const dotGeo = new THREE.SphereGeometry(0.024, 8, 8);
+      const addBeacon = (pin: GlobeDisplayPin, colorHex: number, phase: number, speed: number) => {
+        const pos = latLngToVector3(pin.lat, pin.lng, GLOBE_RADIUS + 0.02, new THREE.Vector3());
+        const dot = new THREE.Mesh(dotGeo.clone(), new THREE.MeshBasicMaterial({ color: colorHex }));
+        dot.position.copy(pos);
+        group.add(dot);
         const ring = new THREE.Mesh(
           beaconRingGeo.clone(),
           new THREE.MeshBasicMaterial({
-            color: colorHex,
-            transparent: true,
-            opacity: 0.85,
-            side: THREE.DoubleSide,
-            blending: THREE.AdditiveBlending,
-            depthWrite: false,
+            color: colorHex, transparent: true, opacity: 0.85, side: THREE.DoubleSide,
+            blending: THREE.AdditiveBlending, depthWrite: false,
           })
         );
         ring.position.copy(pos);
@@ -606,77 +675,18 @@ export const WorldGlobe3D: React.FC<WorldGlobe3DProps> = ({
         group.add(ring);
         newBeacons.push({ mesh: ring, phase, speed });
       };
-
-      HUB_NODES.slice(1).forEach((hub, i) => {
-        const dest = latLngToVector3(hub.lat, hub.lng, GLOBE_RADIUS + 0.015, new THREE.Vector3());
-        const angularDist = hubOrigin.angleTo(dest);
-        addArcWithPulse(
-          hubOrigin,
-          dest,
-          hub.color,
-          Math.min(0.65, 0.16 + angularDist * 0.45),
-          0.62,
-          0.24 + (i % 3) * 0.07,
-          i * 0.18
-        );
-        addSurfaceBeacon(dest, hub.color, i * 0.3, 0.55);
+      CAPITAL_PINS.filter((pin) => pin.isRegionHub).forEach((pin, i) => {
+        addBeacon(pin, 0xfbbf24, (i * 0.23) % 1, 0.55);
       });
-
-      EXTRA_GLOBAL_LINKS.forEach(([lat, lng, col], i) => {
-        const dest = latLngToVector3(lat, lng, GLOBE_RADIUS + 0.015, new THREE.Vector3());
-        const angularDist = hubOrigin.angleTo(dest);
-        addArcWithPulse(
-          hubOrigin,
-          dest,
-          col,
-          Math.min(0.75, 0.18 + angularDist * 0.42),
-          0.44,
-          0.16 + (i % 3) * 0.05,
-          i * 0.17 + 0.1
-        );
-      });
-
-      addSurfaceBeacon(hubOrigin, 0xfbbf24, 0, 0.72);
-
-      pinsRef.current.slice(0, 18).forEach((pin, i) => {
-        const p = latLngToVector3(pin.lat, pin.lng, GLOBE_RADIUS + 0.02, new THREE.Vector3());
-        const col =
-          pin.kind === 'STAY'
-            ? 0x22d3ee
-            : pin.kind === 'TRANSIT'
-              ? 0xa78bfa
-              : pin.kind === 'WORKER'
-                ? 0x34d399
-                : 0xfbbf24;
-        const distAngle = hubOrigin.angleTo(p);
-        if (distAngle > 0.008) {
-          addArcWithPulse(
-            hubOrigin,
-            p,
-            col,
-            Math.min(0.45, 0.1 + distAngle * 0.5),
-            0.85,
-            0.3 + (i % 4) * 0.07,
-            (i * 0.25) % 1
-          );
-        }
-        const dot = new THREE.Mesh(dotGeoShared.clone(), new THREE.MeshBasicMaterial({ color: col }));
-        dot.position.copy(p);
-        group.add(dot);
-        addSurfaceBeacon(p, col, (i * 0.19) % 1, 0.65);
-      });
-
-      pulseGeoShared.dispose();
-      dotGeoShared.dispose();
+      const selected = CAPITAL_PINS.find((pin) => pin.id === selectedPinId);
+      if (selected && !selected.isRegionHub) addBeacon(selected, 0x22d3ee, 0, 0.8);
       beaconRingGeo.dispose();
-
-      pulsesRef.current = newPulses;
+      dotGeo.dispose();
       beaconsRef.current = newBeacons;
     };
-
-    rebuildArcsRef.current = rebuildArcs;
-    rebuildArcs();
-  }, [displayPins]);
+    rebuildArcsRef.current = rebuildBeacons;
+    rebuildBeacons();
+  }, [selectedPinId]);
 
   // Mount Three.js scene
   useEffect(() => {
@@ -747,8 +757,6 @@ export const WorldGlobe3D: React.FC<WorldGlobe3DProps> = ({
     // Realistic starfield, Milky Way nebula, constellations & spiral galaxy
     const galaxy = createGalaxyEnvironment();
     scene.add(galaxy.group);
-    constellationNodesRef.current = galaxy.constellationLabels;
-    setConstellationNodes(galaxy.constellationLabels);
 
     scene.add(new THREE.HemisphereLight(0x7dd3fc, 0x0b1630, 1.3));
     const keyLight = new THREE.DirectionalLight(0xfff1d6, 1.9);
@@ -995,106 +1003,23 @@ export const WorldGlobe3D: React.FC<WorldGlobe3DProps> = ({
       const camDist = camera.position.length();
       const activePins = pinsRef.current;
       const showPins = camDist < 8.4;
-      const spreadDeg = camDist > 3.5 ? 1.4 : camDist > 2.8 ? 0.7 : 0.22;
 
-      // Constellation labels (visible when zoomed out)
-      const cNodes = constellationNodesRef.current;
-      const skyRot = elapsed * 0.008;
-      const cosR = Math.cos(skyRot);
-      const sinR = Math.sin(skyRot);
-      const cOpacity = showOverlayHudRef.current
-        ? THREE.MathUtils.clamp((camDist - 5.2) / 3.8, 0, 0.95)
-        : 0;
-
-      for (let i = 0; i < cNodes.length; i += 1) {
-        const cn = cNodes[i];
-        const el = constellationElsRef.current.get(cn.id);
-        if (!el) continue;
-        if (cOpacity <= 0.05) {
-          el.style.opacity = '0';
-          el.style.pointerEvents = 'none';
-          continue;
-        }
-        _vecA.set(
-          cn.position.x * cosR + cn.position.z * sinR,
-          cn.position.y,
-          -cn.position.x * sinR + cn.position.z * cosR
-        );
-        _vecA.project(camera);
-        if (_vecA.z > 1 || _vecA.z < -1 || Math.abs(_vecA.x) > 0.95 || Math.abs(_vecA.y) > 0.92) {
-          el.style.opacity = '0';
-          el.style.pointerEvents = 'none';
-          continue;
-        }
-        el.style.opacity = String(cOpacity);
-        el.style.pointerEvents = 'auto';
-        el.style.transform = `translate3d(${((_vecA.x + 1) * 0.5 * rectW).toFixed(1)}px, ${((-_vecA.y + 1) * 0.5 * rectH).toFixed(1)}px, 0) translate(-50%, -50%)`;
+      // Project the 192 MTC capital markers: small pulsing dots for all,
+      // text labels only for the selected pin, the most central pin and
+      // region hubs — with screen-space declutter (clustered neighbours
+      // shrink and fade instead of stacking labels over Europe/Spain/Asia).
+      interface ProjectedPin {
+        pin: GlobeDisplayPin;
+        el: HTMLButtonElement;
+        labelEl: HTMLSpanElement | undefined;
+        x: number;
+        y: number;
+        facing: number;
+        priority: number;
       }
-
-      // Floating hub label tags matching reference pills
-      const showVoivCrests =
-        (polandModeRef.current || camDist <= 2.95) &&
-        showOverlayHudRef.current &&
-        showPins;
-
-      for (let i = 0; i < HUB_NODES.length; i += 1) {
-        const hub = HUB_NODES[i];
-        const el = hubElsRef.current.get(hub.id);
-        if (!el) continue;
-        if (!showOverlayHudRef.current || !showPins || (hub.country === 'PL' && showVoivCrests)) {
-          el.style.opacity = '0';
-          el.style.pointerEvents = 'none';
-          continue;
-        }
-        latLngToVector3(hub.lat, hub.lng, GLOBE_RADIUS + 0.16, _vecA);
-        _vecB.copy(_vecA).normalize();
-        const facing = _vecB.dot(_camDir);
-        if (facing < 0.25) {
-          el.style.opacity = '0';
-          el.style.pointerEvents = 'none';
-          continue;
-        }
-        _vecA.project(camera);
-        if (_vecA.z > 1) {
-          el.style.opacity = '0';
-          el.style.pointerEvents = 'none';
-          continue;
-        }
-        el.style.opacity = String(Math.min(0.96, (facing - 0.23) * 2.6));
-        el.style.pointerEvents = 'auto';
-        el.style.transform = `translate3d(${((_vecA.x + 1) * 0.5 * rectW).toFixed(1)}px, ${((-_vecA.y + 1) * 0.5 * rectH).toFixed(1)}px, 0) translate(-50%, -50%)`;
-      }
-
-      // Project all 16 Polish voivodeship heraldic crests when zoomed onto Poland
-      for (let i = 0; i < POLAND_VOIVODESHIPS_GEO.length; i += 1) {
-        const v = POLAND_VOIVODESHIPS_GEO[i];
-        const el = voivElsRef.current.get(v.name);
-        if (!el) continue;
-        if (!showVoivCrests) {
-          el.style.opacity = '0';
-          el.style.pointerEvents = 'none';
-          continue;
-        }
-        latLngToVector3(v.lat, v.lng, GLOBE_RADIUS + 0.08, _vecA);
-        _vecB.copy(_vecA).normalize();
-        const facing = _vecB.dot(_camDir);
-        if (facing < 0.55) {
-          el.style.opacity = '0';
-          el.style.pointerEvents = 'none';
-          continue;
-        }
-        _vecA.project(camera);
-        if (_vecA.z > 1 || Math.abs(_vecA.x) > 1.05 || Math.abs(_vecA.y) > 1.05) {
-          el.style.opacity = '0';
-          el.style.pointerEvents = 'none';
-          continue;
-        }
-        el.style.opacity = String(THREE.MathUtils.clamp((facing - 0.55) * 3.8, 0, 1));
-        el.style.pointerEvents = 'auto';
-        el.style.transform = `translate3d(${((_vecA.x + 1) * 0.5 * rectW).toFixed(1)}px, ${((-_vecA.y + 1) * 0.5 * rectH).toFixed(1)}px, 0) translate(-50%, -50%)`;
-      }
-
-      // Project interactive teardrop pins
+      const projected: ProjectedPin[] = [];
+      let centralId: string | null = null;
+      let centralFacing = -1;
       for (let i = 0; i < activePins.length; i += 1) {
         const pin = activePins[i];
         const el = pinElsRef.current.get(pin.id);
@@ -1104,16 +1029,7 @@ export const WorldGlobe3D: React.FC<WorldGlobe3DProps> = ({
           el.style.pointerEvents = 'none';
           continue;
         }
-
-        let lat = pin.lat;
-        let lng = pin.lng;
-        if (Math.abs(lat - 50.28) < 0.4 && Math.abs(lng - 19.55) < 0.7) {
-          const angle = (i / Math.max(1, activePins.length)) * Math.PI * 2 + 0.4;
-          lat += Math.sin(angle) * spreadDeg * 0.55;
-          lng += Math.cos(angle) * spreadDeg;
-        }
-
-        latLngToVector3(lat, lng, GLOBE_RADIUS + 0.06, _vecA);
+        latLngToVector3(pin.lat, pin.lng, GLOBE_RADIUS + 0.06, _vecA);
         _vecB.copy(_vecA).normalize();
         const facing = _vecB.dot(_camDir);
         if (facing < 0.14) {
@@ -1127,14 +1043,62 @@ export const WorldGlobe3D: React.FC<WorldGlobe3DProps> = ({
           el.style.pointerEvents = 'none';
           continue;
         }
-        const scale =
-          pin.id === selectedIdRef.current
-            ? 1.18
-            : Math.min(1.06, (0.76 + facing * 0.34) * THREE.MathUtils.clamp(1.0 - (camDist - 4.4) * 0.08, 0.65, 1.05));
-        const distFade = camDist > 6.8 ? THREE.MathUtils.clamp(1 - (camDist - 6.8) / 1.6, 0, 1) : 1;
-        el.style.opacity = String(Math.min(1, (facing - 0.12) * 3.2) * distFade);
-        el.style.pointerEvents = distFade > 0.25 ? 'auto' : 'none';
-        el.style.transform = `translate3d(${((_vecA.x + 1) * 0.5 * rectW).toFixed(1)}px, ${((-_vecA.y + 1) * 0.5 * rectH).toFixed(1)}px, 0) translate(-50%, -100%) scale(${scale.toFixed(2)})`;
+        if (facing > centralFacing) {
+          centralFacing = facing;
+          centralId = pin.id;
+        }
+        projected.push({
+          pin,
+          el,
+          labelEl: pinLabelElsRef.current.get(pin.id),
+          x: ((_vecA.x + 1) * 0.5) * rectW,
+          y: ((-_vecA.y + 1) * 0.5) * rectH,
+          facing,
+          priority: pin.id === selectedIdRef.current ? 0 : pin.isRegionHub ? 2 : 3,
+        });
+      }
+      for (const item of projected) {
+        if (item.pin.id === centralId && item.priority > 1) item.priority = 1;
+      }
+      projected.sort((a, b) => a.priority - b.priority || b.facing - a.facing);
+
+      const minPointGap = camDist > 5 ? 17 : camDist > 3.5 ? 13 : camDist > 2.8 ? 10 : 7;
+      const acceptedPoints: ProjectedPin[] = [];
+      const acceptedLabels: ProjectedPin[] = [];
+      const showLabels = showOverlayHudRef.current && camDist < 6.8;
+      const distFade = camDist > 6.8 ? THREE.MathUtils.clamp(1 - (camDist - 6.8) / 1.6, 0, 1) : 1;
+
+      for (const item of projected) {
+        const clustered = acceptedPoints.some(
+          (other) => Math.hypot(other.x - item.x, other.y - item.y) < minPointGap
+        );
+        if (!clustered) acceptedPoints.push(item);
+        const isSelected = item.pin.id === selectedIdRef.current;
+        const scale = isSelected
+          ? 1.25
+          : clustered
+            ? 0.45
+            : item.pin.isRegionHub || item.pin.id === centralId
+              ? 1.05
+              : 0.8;
+        item.el.style.opacity = String(
+          Math.min(1, (item.facing - 0.12) * 3.2) * distFade * (clustered && !isSelected ? 0.45 : 1)
+        );
+        item.el.style.pointerEvents = distFade > 0.25 && (!clustered || isSelected) ? 'auto' : 'none';
+        item.el.style.zIndex = isSelected ? '30' : item.priority <= 2 ? '20' : '10';
+        item.el.style.transform = `translate3d(${item.x.toFixed(1)}px, ${item.y.toFixed(1)}px, 0) translate(-50%, -50%) scale(${scale.toFixed(2)})`;
+
+        if (item.labelEl) {
+          const wantsLabel = showLabels && item.priority <= 2;
+          const labelBlocked =
+            wantsLabel &&
+            acceptedLabels.some(
+              (other) => Math.abs(other.x - item.x) < 86 && Math.abs(other.y - item.y) < 36
+            );
+          const labelVisible = wantsLabel && !labelBlocked;
+          if (labelVisible) acceptedLabels.push(item);
+          item.labelEl.style.opacity = labelVisible ? '1' : '0';
+        }
       }
     };
 
@@ -1370,12 +1334,12 @@ export const WorldGlobe3D: React.FC<WorldGlobe3DProps> = ({
       flyTargetRef.current = {
         pos: latLngToVector3(44, 18, CONSTELLATIONS_CAMERA_DIST, new THREE.Vector3()),
       };
-      setActiveSectorNote('Widok gwiazdozbiorów — dotknij gwiazdy');
+      setActiveSectorNote(ui.constellationNote);
     } else if (activeStage === 'CONSTELLATIONS') {
       flyTargetRef.current = {
         pos: latLngToVector3(32, 16, GALAXY_CAMERA_DIST, new THREE.Vector3()),
       };
-      setActiveSectorNote('Widok galaktyki — Droga Mleczna');
+      setActiveSectorNote(ui.galaxyNote);
     } else {
       flyTargetRef.current = {
         pos: latLngToVector3(50.5, 14.5, DEFAULT_CAMERA_DIST, new THREE.Vector3()),
@@ -1395,16 +1359,16 @@ export const WorldGlobe3D: React.FC<WorldGlobe3DProps> = ({
   };
 
   const handlePinSelect = (pin: GlobeDisplayPin) => {
-    if (pin.job) {
-      setSelectedCatalogId(null);
-      onPinClick(pin.job);
-    } else if (pin.catalogItem) {
-      onClearSelection();
-      setSelectedCatalogId(pin.id);
-      onCatalogPinClick?.(pin.catalogItem);
-    }
+    setSelectedPinId(pin.id);
   };
   handlePinSelectRef.current = handlePinSelect;
+  void onPinClick;
+  void onCatalogPinClick;
+  void onOpenChat;
+  void onOpenCatalogChat;
+  void onAcceptOrAssign;
+  void onOpenReviews;
+  void onToggleSave;
 
   const handleCityJump = (city: { name: string; lat: number; lng: number; zoomDist: number }) => {
     setCityQuery(city.name);
@@ -1413,14 +1377,14 @@ export const WorldGlobe3D: React.FC<WorldGlobe3DProps> = ({
     polandModeRef.current = false;
     const pos = latLngToVector3(city.lat, city.lng, city.zoomDist, new THREE.Vector3());
     flyTargetRef.current = { pos };
-    const matchedPin = pinsRef.current.find((p) =>
-      p.city.toLowerCase().includes(city.name.toLowerCase())
-    );
+    const matchedPin =
+      pinsRef.current.find((p) => p.city.toLowerCase() === city.name.toLowerCase()) ??
+      pinsRef.current.find((p) => p.city.toLowerCase().includes(city.name.toLowerCase()));
     if (matchedPin) {
       handlePinSelect(matchedPin);
     }
     onCitySearchJump?.(city.name);
-    setActiveSectorNote(`Przeskoczono: ${city.name}`);
+    setActiveSectorNote(ui.jumpedTo.replace('{city}', city.name));
     window.setTimeout(() => setActiveSectorNote(null), 2000);
   };
 
@@ -1432,74 +1396,144 @@ export const WorldGlobe3D: React.FC<WorldGlobe3DProps> = ({
     }
   };
 
-  const isSelectedSaved = selectedPin ? savedIds.includes(selectedPin.id) : false;
+  const toolBtn =
+    'h-8 min-w-8 px-1.5 rounded-full bg-[#091a34]/90 hover:bg-cyan-400 hover:text-slate-950 border border-cyan-300/45 text-cyan-100 inline-flex items-center justify-center gap-1 text-[9.5px] font-extrabold cursor-pointer transition shrink-0';
+  const toolBtnActive =
+    'h-8 min-w-8 px-1.5 rounded-full bg-gradient-to-r from-cyan-400 to-sky-400 text-slate-950 border border-cyan-200 inline-flex items-center justify-center gap-1 text-[9.5px] font-extrabold cursor-pointer transition shrink-0 shadow-[0_0_14px_rgba(34,211,238,0.55)]';
 
   return (
     <div className="space-y-2.5">
+      <style>{`
+        @keyframes mtc-globe-pin-pulse {
+          0% { transform: scale(0.45); opacity: 0.9; }
+          70% { transform: scale(1.5); opacity: 0; }
+          100% { transform: scale(1.5); opacity: 0; }
+        }
+        .mtc-globe-pin-ring { animation: mtc-globe-pin-pulse 2.6s ease-out infinite; }
+        @media (prefers-reduced-motion: reduce) {
+          .mtc-globe-pin-ring { animation: none; opacity: 0.35; }
+        }
+      `}</style>
       {isExpanded && <div aria-hidden="true" className="h-[465px] w-full rounded-[28px]" />}
 
-      {/* Main Cosmic Rounded Frame matching attached mobile graphic 1:1 */}
       <section
-        aria-label="Interaktywny glob 3D i wyszukiwarka MTC WORK WORLD"
+        aria-label={ui.mtcAnnouncements}
         className={
           isExpanded
             ? 'fixed inset-0 z-50 flex flex-col bg-[#020612] text-white overflow-hidden'
             : 'relative rounded-[28px] border border-cyan-300/55 bg-[#020612] shadow-[0_0_42px_rgba(34,211,238,0.28),inset_0_0_32px_rgba(56,189,248,0.16)] overflow-hidden'
         }
       >
-        <div
-          className={
-            isExpanded
-              ? 'relative flex-1 w-full select-none overflow-hidden'
-              : 'relative h-[430px] sm:h-[455px] w-full select-none overflow-hidden'
-          }
-        >
-          {/* Floating Top Inner 3-Tab Glass Bar (1:1 replacement for reference top-inner switcher) */}
-          <div className="absolute top-3 left-3 right-3 z-30 flex items-center justify-between gap-2 pointer-events-none">
-            <div className="pointer-events-auto flex-1 max-w-[330px] flex items-center bg-[#091a34]/88 border border-cyan-300/45 rounded-full p-1 gap-0.5 shadow-[0_6px_22px_rgba(0,0,0,0.5)]">
-              {(
-                [
-                  { id: 'ZLECENIA' as WorldPillar, label: 'Zlecenia', icon: Briefcase },
-                  { id: 'NOCLEGI' as WorldPillar, label: 'Noclegi', icon: BedDouble },
-                  { id: 'KOMUNIKACJA' as WorldPillar, label: 'Komunikacja', icon: Bus },
-                ]
-              ).map((tab) => {
-                const Icon = tab.icon;
-                const active = activePillar === tab.id;
-                return (
-                  <button
-                    key={tab.id}
-                    type="button"
-                    onClick={() => onChangePillar(tab.id)}
-                    className={`flex-1 px-2 py-1.5 rounded-full text-[10.5px] font-extrabold inline-flex items-center justify-center gap-1 whitespace-nowrap cursor-pointer transition ${
-                      active
-                        ? 'bg-gradient-to-r from-cyan-400 to-sky-400 text-slate-950 shadow-[0_0_16px_rgba(34,211,238,0.65)]'
-                        : 'text-cyan-100/90 hover:text-white hover:bg-white/10'
-                    }`}
-                  >
-                    <Icon className="w-3 h-3 shrink-0" />
-                    <span>{tab.label}</span>
-                  </button>
-                );
-              })}
-            </div>
+        {/* ALL controls live in this icon bar ABOVE the globe: pillars,
+            Dam pracę/Szukam, counter, prev/next, city search, voivodeship,
+            zoom, spin, cosmic view, map, GPS, add, labels, orbit slider.
+            The globe itself stays clean — only MTC announcement markers. */}
+        <div className="relative z-40 shrink-0 space-y-1.5 border-b border-cyan-300/25 bg-[#050f22] px-2.5 py-2">
+          <div className="flex items-center gap-1.5 flex-wrap">
+            {(
+              [
+                { id: 'ZLECENIA' as WorldPillar, label: ui.jobs, icon: Briefcase },
+                { id: 'NOCLEGI' as WorldPillar, label: ui.stays, icon: BedDouble },
+                { id: 'KOMUNIKACJA' as WorldPillar, label: ui.transport, icon: Bus },
+              ]
+            ).map((tab) => {
+              const Icon = tab.icon;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => onChangePillar(tab.id)}
+                  aria-label={tab.label}
+                  title={tab.label}
+                  className={activePillar === tab.id ? toolBtnActive : toolBtn}
+                >
+                  <Icon className="w-3.5 h-3.5" />
+                  <span className="hidden sm:inline">{tab.label}</span>
+                </button>
+              );
+            })}
+
+            {activePillar === 'ZLECENIA' && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => onChangeModule('DAM_PRACE')}
+                  aria-label={ui.giveWork}
+                  title={ui.giveWork}
+                  className={activeModule === 'DAM_PRACE' ? toolBtnActive : toolBtn}
+                >
+                  <PlusCircle className="w-3.5 h-3.5" />
+                  <span>{ui.giveWork}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onChangeModule('SZUKAM_ZAJECIA')}
+                  aria-label={ui.lookingForWork}
+                  title={ui.lookingForWork}
+                  className={activeModule === 'SZUKAM_ZAJECIA' ? toolBtnActive : toolBtn}
+                >
+                  <Search className="w-3.5 h-3.5" />
+                  <span>{ui.lookingForWork}</span>
+                </button>
+              </>
+            )}
+
+            <span
+              className="inline-flex items-center gap-1 text-[9.5px] font-extrabold text-amber-200 truncate"
+              title={`${ui.mtcAnnouncements} · ${ui.offersInDevelopment} — ${ui.willCall}`}
+            >
+              <Globe className="w-3.5 h-3.5 shrink-0" />
+              <span className="truncate">
+                {ui.mtcAnnouncements} · {ui.offersInDevelopment} — {ui.willCall}
+              </span>
+            </span>
+
+            <span className="flex-1" />
 
             <button
               type="button"
+              onClick={() => handleJumpListing(-1)}
+              aria-label={ui.prev}
+              title={`${ui.prev} (←)`}
+              className={toolBtn}
+            >
+              <ChevronLeft className="w-4 h-4" />
+              <span className="hidden sm:inline">{ui.prev}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => handleJumpListing(1)}
+              aria-label={ui.switchAnnouncements}
+              title={ui.switchAnnouncements}
+              className="h-8 px-2 rounded-full bg-[#08172e] border border-amber-300/45 text-[9.5px] font-extrabold text-amber-200 tabular-nums cursor-pointer shrink-0"
+            >
+              {selectedPinIndex >= 0
+                ? `${selectedPinIndex + 1}/${displayPins.length}`
+                : ui.offersCount.replace('{n}', String(displayPins.length))}
+            </button>
+            <button
+              type="button"
+              onClick={() => handleJumpListing(1)}
+              aria-label={ui.next}
+              title={`${ui.next} (→)`}
+              className={toolBtn}
+            >
+              <span className="hidden sm:inline">{ui.next}</span>
+              <ChevronRight className="w-4 h-4" />
+            </button>
+            <button
+              type="button"
               onClick={() => setIsExpanded((prev) => !prev)}
-              aria-label={isExpanded ? 'Zamknij tryb pełnoekranowy' : 'Pełny ekran 3D'}
-              className="pointer-events-auto w-8 h-8 rounded-full bg-[#091a34]/90 hover:bg-[#12305a] border border-cyan-300/45 text-cyan-200 flex items-center justify-center cursor-pointer transition shrink-0"
+              aria-label={isExpanded ? ui.closeFullscreen : ui.fullscreen}
+              title={isExpanded ? ui.closeFullscreen : ui.fullscreen}
+              className={toolBtn}
             >
               {isExpanded ? <Minimize2 className="w-3.5 h-3.5" /> : <Maximize2 className="w-3.5 h-3.5" />}
             </button>
           </div>
 
-          {/* Sub-switch under top tabs when inside Zlecenia (Dam pracę / Szukam) + live zoom % + top city search */}
-          <div className="absolute top-[52px] left-3 right-12 z-30 flex flex-col gap-1.5 pointer-events-none">
-            <form
-              onSubmit={handleCitySearchSubmit}
-              className="pointer-events-auto relative max-w-[290px]"
-            >
+          <div className="flex items-center gap-1.5 flex-wrap">
+            <form onSubmit={handleCitySearchSubmit} className="relative flex-1 min-w-[150px] max-w-[290px]">
               <Search className="w-3.5 h-3.5 text-cyan-300 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input
                 type="text"
@@ -1510,23 +1544,22 @@ export const WorldGlobe3D: React.FC<WorldGlobe3DProps> = ({
                   setCityQuery(e.target.value);
                   setCityMenuOpen(true);
                 }}
-                placeholder="Wpisz miasto (np. Olkusz, Kraków...)"
-                aria-label="Wpisz miasto na globusie"
-                className="w-full rounded-full bg-[#091a34]/90 border border-cyan-300/45 pl-8 pr-7 py-1.5 text-[11px] font-semibold text-white placeholder:text-cyan-100/65 focus:outline-none focus:border-cyan-300 shadow-[0_6px_18px_rgba(0,0,0,0.45)]"
+                placeholder={ui.searchCity}
+                aria-label={ui.searchCity}
+                className="w-full h-8 rounded-full bg-[#091a34] border border-cyan-300/45 pl-8 pr-7 text-[11px] font-semibold text-white placeholder:text-cyan-100/65 focus:outline-none focus:border-cyan-300"
               />
               {cityQuery && (
                 <button
                   type="button"
                   onClick={() => setCityQuery('')}
-                  aria-label="Wyczyść miasto"
+                  aria-label={ui.closeCard}
                   className="absolute right-2 top-1/2 -translate-y-1/2 text-cyan-200/80 hover:text-white cursor-pointer"
                 >
                   <X className="w-3 h-3" />
                 </button>
               )}
-
               {cityMenuOpen && citySuggestions.length > 0 && (
-                <div className="absolute left-0 right-0 mt-1 rounded-2xl border border-cyan-300/40 bg-[#08172e]/96 shadow-2xl overflow-hidden z-40">
+                <div className="absolute left-0 right-0 mt-1 rounded-2xl border border-cyan-300/40 bg-[#08172e] shadow-2xl overflow-hidden z-50">
                   {citySuggestions.map((city) => (
                     <button
                       key={`${city.name}-${city.region}`}
@@ -1545,322 +1578,167 @@ export const WorldGlobe3D: React.FC<WorldGlobe3DProps> = ({
               )}
             </form>
 
-            <div className="pointer-events-auto flex items-center gap-1.5 flex-wrap">
-              {activePillar === 'ZLECENIA' && (
-                <div className="inline-flex items-center bg-[#08172e]/88 border border-cyan-300/35 rounded-full p-0.5">
-                  <button
-                    type="button"
-                    onClick={() => onChangeModule('DAM_PRACE')}
-                    className={`px-2 py-0.5 rounded-full text-[9.5px] font-extrabold cursor-pointer transition ${
-                      activeModule === 'DAM_PRACE'
-                        ? 'bg-amber-400 text-slate-950'
-                        : 'text-slate-300 hover:text-white'
-                    }`}
-                  >
-                    Dam pracę
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => onChangeModule('SZUKAM_ZAJECIA')}
-                    className={`px-2 py-0.5 rounded-full text-[9.5px] font-extrabold cursor-pointer transition ${
-                      activeModule === 'SZUKAM_ZAJECIA'
-                        ? 'bg-emerald-400 text-slate-950'
-                        : 'text-slate-300 hover:text-white'
-                    }`}
-                  >
-                    Szukam
-                  </button>
-                </div>
-              )}
+            <select
+              aria-label={ui.voivodeship}
+              title={ui.voivodeship}
+              defaultValue=""
+              onChange={(e) => {
+                const voiv = POLAND_VOIVODESHIPS_GEO.find((v) => v.name === e.target.value);
+                if (!voiv) return;
+                setAutoSpin(false);
+                flyTargetRef.current = {
+                  pos: latLngToVector3(voiv.lat, voiv.lng, 2.18, new THREE.Vector3()),
+                };
+                setActiveSectorNote(`${voiv.name} · ${voiv.capital}`);
+                window.setTimeout(() => setActiveSectorNote(null), 2400);
+                onSelectVoivodeship?.(voiv.name);
+              }}
+              className="h-8 max-w-[132px] rounded-full bg-[#091a34] border border-cyan-300/45 px-2 text-[10px] font-bold text-cyan-100 cursor-pointer shrink-0"
+            >
+              <option value="">{ui.voivodeship}</option>
+              {POLAND_VOIVODESHIPS_GEO.map((voiv) => (
+                <option key={voiv.name} value={voiv.name}>
+                  {voiv.short} · {voiv.capital}
+                </option>
+              ))}
+            </select>
 
+            <button type="button" onClick={() => handleZoom(0.68)} aria-label={ui.zoomIn} title={ui.zoomIn} className={toolBtn}>
+              <Plus className="w-4 h-4" />
+            </button>
+            <button type="button" onClick={() => handleZoom(1.46)} aria-label={ui.zoomOut} title={ui.zoomOut} className={toolBtn}>
+              <Minus className="w-4 h-4" />
+            </button>
+            <button
+              type="button"
+              onClick={() => setAutoSpin((prev) => !prev)}
+              aria-label={ui.toggleSpin}
+              title={ui.toggleSpin}
+              className={toolBtn}
+            >
+              {autoSpin ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
+              <span className="tabular-nums">{zoomPercent}%</span>
+            </button>
+            <button type="button" onClick={handleCycleCosmicView} aria-label={ui.cosmicView} title={ui.cosmicView} className={toolBtn}>
+              <Sparkles className="w-3.5 h-3.5 text-amber-300" />
+            </button>
+            <button type="button" onClick={() => handleOpenSelectedMap(false)} aria-label={ui.openMap} title={ui.openMap} className={toolBtn}>
+              <MapIcon className="w-3.5 h-3.5" />
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                onCenterLocal();
+                flyTargetRef.current = {
+                  pos: latLngToVector3(50.2812, 19.5597, 2.55, new THREE.Vector3()),
+                };
+              }}
+              aria-label={ui.centerLocal}
+              title={ui.centerLocal}
+              className={toolBtn}
+            >
+              <Crosshair className="w-3.5 h-3.5 text-emerald-300" />
+            </button>
+            {onToggleLiveGps && (
               <button
                 type="button"
-                onClick={() => setAutoSpin((prev) => !prev)}
-                className="px-2 py-0.5 rounded-full bg-[#08172e]/88 border border-cyan-300/35 text-[9.5px] font-bold text-cyan-200 inline-flex items-center gap-1 tabular-nums cursor-pointer"
-                title="Włącz/zatrzymaj obrót globusu"
+                onClick={onToggleLiveGps}
+                aria-label="GPS LIVE"
+                title="GPS LIVE"
+                className={isLiveGps ? toolBtnActive : toolBtn}
               >
-                {autoSpin ? <Pause className="w-2.5 h-2.5 text-cyan-300" /> : <Play className="w-2.5 h-2.5 text-amber-300" />}
-                <span>{zoomPercent}%</span>
+                <Orbit className="w-3.5 h-3.5" />
+                <span>GPS</span>
               </button>
-
-              {displayPins.length > 0 && (
-                <span className="px-2 py-0.5 rounded-full bg-[#08172e]/85 border border-amber-300/35 text-[9.5px] font-extrabold text-amber-200 tabular-nums">
-                  {selectedPinIndex >= 0 ? `${selectedPinIndex + 1}/${displayPins.length}` : `${displayPins.length} ofert`}
-                </span>
-              )}
-            </div>
-          </div>
-
-          {activeSectorNote && (
-            <div className="absolute top-[116px] left-1/2 -translate-x-1/2 z-30 pointer-events-none px-3 py-1 rounded-full bg-[#0a2142]/95 border border-amber-300/70 text-[10px] font-extrabold text-amber-200 whitespace-nowrap shadow-[0_0_16px_rgba(251,191,36,0.35)]">
-              {activeSectorNote}
-            </div>
-          )}
-
-          {/* Floating LEFT / RIGHT Arrows on Galactic 3D view (switches ALL offers & flies globe directly to each city e.g. Olkusz) */}
-          {displayPins.length > 1 && (
-            <>
-              <button
-                type="button"
-                onClick={(ev) => {
-                  ev.stopPropagation();
-                  handleJumpListing(-1);
-                }}
-                aria-label="Poprzednie ogłoszenie na globusie"
-                title="Poprzednie ogłoszenie (←)"
-                className="absolute left-2 top-1/2 -translate-y-1/2 z-30 w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-[#0a1f3d]/88 hover:bg-cyan-400 hover:text-slate-950 border border-cyan-300/55 text-cyan-100 flex items-center justify-center shadow-[0_0_18px_rgba(34,211,238,0.4)] cursor-pointer transition"
-              >
-                <ChevronLeft className="w-5 h-5" />
+            )}
+            {onQuickAdd && (
+              <button type="button" onClick={onQuickAdd} aria-label={ui.addAnnouncement} title={ui.addAnnouncement} className={toolBtn}>
+                <PlusCircle className="w-3.5 h-3.5 text-amber-300" />
               </button>
-              <button
-                type="button"
-                onClick={(ev) => {
-                  ev.stopPropagation();
-                  handleJumpListing(1);
-                }}
-                aria-label="Następne ogłoszenie na globusie"
-                title="Następne ogłoszenie (→)"
-                className="absolute right-14 top-1/2 -translate-y-1/2 z-30 w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-[#0a1f3d]/88 hover:bg-cyan-400 hover:text-slate-950 border border-cyan-300/55 text-cyan-100 flex items-center justify-center shadow-[0_0_18px_rgba(34,211,238,0.4)] cursor-pointer transition"
-              >
-                <ChevronRight className="w-5 h-5" />
-              </button>
-            </>
-          )}
-
-          {/* Right-Edge Floating Translucent Glass Controls Stack (1:1 match with attached graphic!) */}
-          <div className="absolute right-2.5 top-[122px] z-30 flex flex-col gap-2">
-            <div className="flex flex-col rounded-2xl bg-[#102544]/85 border border-cyan-200/40 overflow-hidden shadow-[0_8px_22px_rgba(0,0,0,0.45)]">
-              <button
-                type="button"
-                onClick={() => handleZoom(0.68)}
-                aria-label="Wyraźnie przybliż (miasto / Google Maps)"
-                title="Przybliż wyraźnie"
-                className="w-10 h-10 flex items-center justify-center text-white hover:bg-cyan-400/25 cursor-pointer transition border-b border-cyan-200/20"
-              >
-                <Plus className="w-4 h-4" />
-              </button>
-              <button
-                type="button"
-                onClick={() => handleZoom(1.46)}
-                aria-label="Oddal (glob / gwiazdozbiory / galaktyka)"
-                title="Oddal"
-                className="w-10 h-10 flex items-center justify-center text-white hover:bg-cyan-400/25 cursor-pointer transition border-b border-cyan-200/20"
-              >
-                <Minus className="w-4 h-4" />
-              </button>
-              <button
-                type="button"
-                onClick={handleCycleCosmicView}
-                aria-label="Przełącz widok gwiazdozbiorów i galaktyki"
-                title="Gwiazdozbiory / Galaktyka"
-                className="w-10 h-10 flex items-center justify-center text-amber-300 hover:bg-cyan-400/25 cursor-pointer transition"
-              >
-                <Sparkles className="w-4 h-4" />
-              </button>
-            </div>
-
-            <div className="flex flex-col rounded-2xl bg-[#102544]/85 border border-cyan-200/40 overflow-hidden shadow-[0_8px_22px_rgba(0,0,0,0.45)]">
-              <button
-                type="button"
-                onClick={() => handleOpenSelectedMap(false)}
-                aria-label="Otwórz mapę Google Live"
-                title="Mapa Google Live"
-                className="w-10 h-9 flex items-center justify-center text-cyan-200 hover:bg-cyan-400/25 cursor-pointer transition border-b border-cyan-200/20"
-              >
-                <MapIcon className="w-4 h-4" />
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  onCenterLocal();
-                  flyTargetRef.current = {
-                    pos: latLngToVector3(50.2812, 19.5597, 2.55, new THREE.Vector3()),
-                  };
-                }}
-                aria-label="Zbliż na Polskę / moją lokalizację"
-                title="Polska / GPS"
-                className="w-10 h-9 flex items-center justify-center text-emerald-300 hover:bg-cyan-400/25 cursor-pointer transition border-b border-cyan-200/20"
-              >
-                <Crosshair className="w-4 h-4" />
-              </button>
-              {onQuickAdd && (
-                <button
-                  type="button"
-                  onClick={onQuickAdd}
-                  aria-label="Dodaj ogłoszenie"
-                  title="Dodaj ogłoszenie"
-                  className="w-10 h-9 flex items-center justify-center text-amber-300 hover:bg-cyan-400/25 cursor-pointer transition"
-                >
-                  <PlusCircle className="w-4 h-4" />
-                </button>
-              )}
-            </div>
-
+            )}
             <button
               type="button"
               onClick={() => setShowOverlayHud((prev) => !prev)}
-              aria-label="Pokaż lub ukryj etykiety orbit"
-              className="w-10 h-8 rounded-xl bg-[#102544]/82 border border-cyan-200/30 flex items-center justify-center text-cyan-200/80 hover:text-white cursor-pointer"
+              aria-label={ui.toggleLabels}
+              title={ui.toggleLabels}
+              className={toolBtn}
             >
               {showOverlayHud ? <Eye className="w-3.5 h-3.5" /> : <EyeOff className="w-3.5 h-3.5" />}
             </button>
           </div>
 
-          {/* Prompt pill when user zooms deeply into Earth */}
-          {activeStage === 'STREET' && !selectedPin && (
+          <div className="flex items-center gap-2">
             <button
               type="button"
-              onClick={() => handleOpenSelectedMap(false)}
-              className="absolute bottom-4 left-1/2 -translate-x-1/2 z-30 px-4 py-2 rounded-full bg-gradient-to-r from-amber-300 via-cyan-300 to-sky-400 text-slate-950 font-black text-[11px] inline-flex items-center gap-1.5 shadow-[0_0_24px_rgba(34,211,238,0.65)] cursor-pointer whitespace-nowrap"
+              onClick={() => handleOrbitSlider((orbitSliderDeg + 320) % 360)}
+              aria-label={ui.rotateLeft}
+              title={ui.rotateLeft}
+              className="text-amber-300 text-sm font-black hover:scale-110 cursor-pointer shrink-0"
             >
-              <MapIcon className="w-3.5 h-3.5" />
-              <span>Wejdź do Google Maps (Widok miast)</span>
-              <ChevronRight className="w-3.5 h-3.5" />
+              ←
             </button>
-          )}
+            <input
+              type="range"
+              min={0}
+              max={360}
+              value={orbitSliderDeg}
+              onChange={(e) => handleOrbitSlider(Number(e.target.value))}
+              aria-label={ui.orbitSlider}
+              className="cosmic-orbital-range w-full cursor-pointer"
+            />
+            <button
+              type="button"
+              onClick={() => handleOrbitSlider((orbitSliderDeg + 40) % 360)}
+              aria-label={ui.rotateRight}
+              title={ui.rotateRight}
+              className="text-cyan-300 text-sm font-black hover:scale-110 cursor-pointer shrink-0"
+            >
+              →
+            </button>
+            {activeSectorNote && (
+              <span className="px-2 py-0.5 rounded-full bg-[#0a2142] border border-amber-300/70 text-[9.5px] font-extrabold text-amber-200 whitespace-nowrap shrink-0">
+                {activeSectorNote}
+              </span>
+            )}
+            {activeStage === 'STREET' && !selectedPin && (
+              <button
+                type="button"
+                onClick={() => handleOpenSelectedMap(false)}
+                className="px-2.5 py-1 rounded-full bg-gradient-to-r from-amber-300 via-cyan-300 to-sky-400 text-slate-950 font-black text-[9.5px] inline-flex items-center gap-1 cursor-pointer whitespace-nowrap shrink-0"
+              >
+                <MapIcon className="w-3 h-3" />
+                <span>{ui.streetPrompt}</span>
+              </button>
+            )}
+          </div>
+        </div>
 
-          {/* Isolated WebGL mount container */}
+        {/* Clean globe: canvas + MTC announcement markers only, no tiles. */}
+        <div
+          className={
+            isExpanded
+              ? 'relative flex-1 min-h-0 w-full select-none overflow-hidden'
+              : 'relative h-[430px] sm:h-[455px] w-full select-none overflow-hidden'
+          }
+        >
           <div ref={mountRef} className="absolute inset-0 z-10 cursor-grab active:cursor-grabbing" />
 
           {webglFallback && (
             <div className="absolute inset-0 z-20 flex flex-col items-center justify-center text-center px-6 text-cyan-100">
               <Globe className="w-12 h-12 text-cyan-400 mb-2" />
-              <div className="text-sm font-extrabold">Widok 3D niedostępny na tym urządzeniu</div>
               <button
                 type="button"
                 onClick={() => handleOpenSelectedMap(false)}
                 className="mt-2 px-4 py-2 rounded-full bg-cyan-400 text-slate-950 font-black text-xs cursor-pointer"
               >
-                Otwórz Google Live Maps
+                {ui.openMap}
               </button>
             </div>
           )}
 
-          {/* Projected Interactive Constellations, Hub Labels & Glowing Teardrop Pins */}
           <div ref={overlayRef} className="absolute inset-0 z-20 pointer-events-none overflow-hidden">
-            {constellationNodes.map((cn) => (
-              <button
-                key={cn.id}
-                ref={(el) => {
-                  if (el) constellationElsRef.current.set(cn.id, el);
-                  else constellationElsRef.current.delete(cn.id);
-                }}
-                type="button"
-                onClick={(ev) => {
-                  ev.stopPropagation();
-                  flyTargetRef.current = { pos: cn.lookFrom.clone() };
-                  setActiveSectorNote(`${cn.name} (${cn.latin})`);
-                  window.setTimeout(() => setActiveSectorNote(null), 2800);
-                }}
-                style={{ opacity: 0, willChange: 'transform, opacity' }}
-                className="absolute left-0 top-0 pointer-events-auto px-2 py-0.5 rounded-full bg-[#091c3a]/90 border border-amber-300/60 text-amber-100 text-[9px] font-extrabold whitespace-nowrap cursor-pointer inline-flex items-center gap-1"
-              >
-                <Star className="w-2.5 h-2.5 fill-amber-300 text-amber-300" />
-                <span>{cn.name}</span>
-              </button>
-            ))}
-
-            {HUB_NODES.map((hub) => (
-              <button
-                key={hub.id}
-                ref={(el) => {
-                  if (el) hubElsRef.current.set(hub.id, el);
-                  else hubElsRef.current.delete(hub.id);
-                }}
-                type="button"
-                onClick={(ev) => {
-                  ev.stopPropagation();
-                  if (hub.country === 'PL') {
-                    polandModeRef.current = true;
-                    setAutoSpin(false);
-                    flyTargetRef.current = {
-                      pos: latLngToVector3(52.0, 19.3, 2.38, new THREE.Vector3()),
-                    };
-                    setActiveSectorNote('Polska — 16 województw (kliknij herb)');
-                    window.setTimeout(() => setActiveSectorNote(null), 2600);
-                    return;
-                  }
-                  polandModeRef.current = false;
-                  const t = getCountryTarget(hub.country);
-                  flyTargetRef.current = {
-                    pos: latLngToVector3(t.lat, t.lng, t.dist, new THREE.Vector3()),
-                  };
-                }}
-                style={{ opacity: 0, willChange: 'transform, opacity' }}
-                className="absolute left-0 top-0 pointer-events-auto px-2.5 py-0.5 rounded-full bg-white/95 hover:bg-white text-slate-900 text-[9.5px] font-extrabold whitespace-nowrap cursor-pointer shadow-[0_4px_14px_rgba(34,211,238,0.4)] border border-cyan-100 inline-flex items-center gap-1"
-              >
-                <CountryFlag code={hub.country} className="w-3.5 h-2.5 shrink-0" />
-                <span>{hub.label}</span>
-              </button>
-            ))}
-
-            {/* 16 Polish Voivodeship Heraldic Crest Markers (shown on Poland flag zoom) */}
-            {POLAND_VOIVODESHIPS_GEO.map((voiv) => (
-              <button
-                key={voiv.name}
-                ref={(el) => {
-                  if (el) voivElsRef.current.set(voiv.name, el);
-                  else voivElsRef.current.delete(voiv.name);
-                }}
-                type="button"
-                onClick={(ev) => {
-                  ev.stopPropagation();
-                  setAutoSpin(false);
-                  flyTargetRef.current = {
-                    pos: latLngToVector3(voiv.lat, voiv.lng, 2.18, new THREE.Vector3()),
-                  };
-                  setActiveSectorNote(`Woj. ${voiv.name} · ${voiv.capital}`);
-                  window.setTimeout(() => setActiveSectorNote(null), 2400);
-                  onSelectVoivodeship?.(voiv.name);
-                }}
-                aria-label={`Województwo ${voiv.name} (${voiv.capital})`}
-                style={{ opacity: 0, willChange: 'transform, opacity' }}
-                className="absolute left-0 top-0 pointer-events-auto cursor-pointer group focus:outline-none"
-              >
-                <div className="flex flex-col items-center gap-0.5 transition-transform group-hover:scale-115">
-                  <VoivodeshipCrest name={voiv.name} className="w-5 h-6" />
-                  <span className="px-1.5 py-0.2 rounded-full bg-[#091a34]/92 border border-amber-300/60 text-[8.5px] font-extrabold text-white whitespace-nowrap shadow">
-                    {voiv.short}
-                  </span>
-                </div>
-              </button>
-            ))}
-
-            {displayPins.map((pin) => {
+            {displayPins.map((pin, idx) => {
               const isSelected = pin.id === effectiveSelectedId;
-              const badgeColor =
-                isSelected
-                  ? 'bg-cyan-300 text-slate-950 border-white shadow-[0_0_18px_rgba(34,211,238,0.95)]'
-                  : pin.kind === 'STAY'
-                    ? 'bg-[#082436]/95 text-cyan-100 border-cyan-300/90 shadow-[0_0_12px_rgba(34,211,238,0.65)]'
-                    : pin.kind === 'TRANSIT'
-                      ? 'bg-[#1f133b]/95 text-violet-100 border-violet-300/90 shadow-[0_0_12px_rgba(167,139,250,0.65)]'
-                      : pin.kind === 'WORKER'
-                        ? 'bg-[#082622]/95 text-emerald-100 border-emerald-300/90 shadow-[0_0_12px_rgba(52,211,153,0.65)]'
-                        : 'bg-[#2a1a06]/95 text-amber-100 border-amber-300/90 shadow-[0_0_12px_rgba(251,191,36,0.65)]';
-
-              const dotColor =
-                isSelected
-                  ? 'bg-cyan-300 border-white text-slate-950'
-                  : pin.kind === 'STAY'
-                    ? 'bg-cyan-400 border-cyan-100 text-slate-950'
-                    : pin.kind === 'TRANSIT'
-                      ? 'bg-violet-400 border-violet-100 text-slate-950'
-                      : pin.kind === 'WORKER'
-                        ? 'bg-emerald-400 border-emerald-100 text-slate-950'
-                        : 'bg-amber-400 border-amber-100 text-slate-950';
-
-              const caretColor =
-                isSelected
-                  ? 'border-t-cyan-300'
-                  : pin.kind === 'STAY'
-                    ? 'border-t-cyan-400'
-                    : pin.kind === 'TRANSIT'
-                      ? 'border-t-violet-400'
-                      : pin.kind === 'WORKER'
-                        ? 'border-t-emerald-400'
-                        : 'border-t-amber-400';
-
               return (
                 <button
                   key={pin.id}
@@ -1873,253 +1751,86 @@ export const WorldGlobe3D: React.FC<WorldGlobe3DProps> = ({
                     ev.stopPropagation();
                     handlePinSelect(pin);
                   }}
-                  aria-label={`${pin.title} — ${pin.fullPrice}`}
+                  aria-label={`${pin.title} — ${ui.offersInDevelopment}, ${ui.willCall}`}
+                  title={`${pin.city}, ${pin.country} — ${ui.offersInDevelopment}, ${ui.willCall}`}
                   style={{ opacity: 0, willChange: 'transform, opacity' }}
-                  className="absolute left-0 top-0 pointer-events-auto cursor-pointer focus:outline-none"
+                  className="absolute left-0 top-0 w-6 h-6 flex items-center justify-center pointer-events-auto cursor-pointer focus:outline-none"
                 >
-                  <div className="flex flex-col items-center transition-transform hover:scale-110">
-                    <span className={`px-2 py-0.5 rounded-full text-[9.5px] font-black whitespace-nowrap border mb-0.5 inline-flex items-center gap-0.5 ${badgeColor}`}>
-                      {pin.isTop && <Star className="w-2.5 h-2.5 fill-amber-300 text-amber-300" />}
-                      <span>{pin.badgePrice}</span>
-                    </span>
-                    <span className={`w-6 h-6 rounded-full border-2 flex items-center justify-center shadow-xl ${dotColor}`}>
-                      {pin.kind === 'STAY' ? (
-                        <BedDouble className="w-3 h-3" />
-                      ) : pin.kind === 'TRANSIT' ? (
-                        <Bus className="w-3 h-3" />
-                      ) : pin.kind === 'WORKER' ? (
-                        <Users className="w-3 h-3" />
-                      ) : (
-                        <Briefcase className="w-3 h-3" />
-                      )}
-                    </span>
-                    <span className={`w-0 h-0 border-l-[4px] border-r-[4px] border-t-[6px] border-l-transparent border-r-transparent -mt-0.5 ${caretColor}`} />
-                  </div>
+                  <span
+                    ref={(el) => {
+                      if (el) pinLabelElsRef.current.set(pin.id, el);
+                      else pinLabelElsRef.current.delete(pin.id);
+                    }}
+                    style={{ opacity: 0 }}
+                    className="pointer-events-none absolute bottom-full left-1/2 -translate-x-1/2 mb-1 px-2 py-0.5 rounded-full bg-[#091a34]/92 border border-amber-300/60 text-[9px] font-extrabold text-white whitespace-nowrap shadow transition-opacity duration-200"
+                  >
+                    {pin.city}
+                    {isSelected && (
+                      <span className="block text-[8px] font-bold text-amber-200">
+                        {ui.offersInDevelopment} — {ui.willCall}
+                      </span>
+                    )}
+                  </span>
+                  <span
+                    aria-hidden="true"
+                    style={{ animationDelay: `${(idx % 12) * 0.18}s` }}
+                    className={`mtc-globe-pin-ring pointer-events-none absolute inset-0 m-auto w-5 h-5 rounded-full border ${
+                      isSelected
+                        ? 'border-cyan-200'
+                        : pin.isRegionHub
+                          ? 'border-amber-300/80'
+                          : 'border-cyan-300/50'
+                    }`}
+                  />
+                  <span
+                    aria-hidden="true"
+                    className={`relative rounded-full border-2 shadow-[0_0_10px_rgba(34,211,238,0.8)] ${
+                      isSelected
+                        ? 'w-4 h-4 bg-cyan-300 border-white'
+                        : pin.isRegionHub
+                          ? 'w-3.5 h-3.5 bg-amber-400 border-amber-100'
+                          : 'w-2.5 h-2.5 bg-cyan-300 border-cyan-100'
+                    }`}
+                  />
                 </button>
               );
             })}
           </div>
-
-          {/* Floating Glass Overlay Card matching the middle card in the attached reference graphic */}
-          {selectedPin && (
-            <div
-              onTouchStart={(e) => {
-                cardTouchStartXRef.current = e.touches[0]?.clientX ?? null;
-              }}
-              onTouchEnd={(e) => {
-                if (cardTouchStartXRef.current === null) return;
-                const delta =
-                  (e.changedTouches[0]?.clientX ?? cardTouchStartXRef.current) -
-                  cardTouchStartXRef.current;
-                cardTouchStartXRef.current = null;
-                if (Math.abs(delta) < 34) return;
-                handleJumpListing(delta < 0 ? 1 : -1);
-              }}
-              className="absolute inset-x-2.5 bottom-2.5 z-30 rounded-[22px] border border-cyan-200/55 bg-[#1a2b48]/92 p-3 shadow-[0_12px_36px_rgba(0,0,0,0.6),0_0_24px_rgba(34,211,238,0.28)] text-white space-y-2 overflow-hidden"
-            >
-              <svg
-                viewBox="0 0 180 80"
-                aria-hidden="true"
-                className="pointer-events-none absolute right-0 top-6 w-40 h-20 opacity-65"
-              >
-                <path
-                  d="M8 62 L48 36 L86 48 L124 18 L168 42"
-                  fill="none"
-                  stroke="#fbbf24"
-                  strokeWidth="1"
-                  strokeDasharray="3 3"
-                />
-                <circle cx="8" cy="62" r="2.2" fill="#22d3ee" />
-                <circle cx="48" cy="36" r="2.8" fill="#fbbf24" />
-                <circle cx="86" cy="48" r="2.2" fill="#38bdf8" />
-                <circle cx="124" cy="18" r="3" fill="#f59e0b" />
-                <circle cx="168" cy="42" r="2.2" fill="#22d3ee" />
-              </svg>
-
-              {/* Inline prev / next galactic switcher bar directly inside the floating card */}
-              {displayPins.length > 1 && (
-                <div className="relative z-10 flex items-center justify-between gap-2 pb-1.5 border-b border-cyan-200/20">
-                  <button
-                    type="button"
-                    onClick={() => handleJumpListing(-1)}
-                    aria-label="Poprzednie ogłoszenie"
-                    className="px-2 py-1 rounded-full bg-white/10 hover:bg-cyan-400 hover:text-slate-950 text-[10px] font-extrabold text-cyan-100 inline-flex items-center gap-0.5 cursor-pointer transition"
-                  >
-                    <ChevronLeft className="w-3.5 h-3.5" />
-                    <span>Poprzednie</span>
-                  </button>
-                  <span className="text-[10px] font-black text-amber-200 tabular-nums truncate">
-                    {selectedPinIndex >= 0 ? selectedPinIndex + 1 : 1} / {displayPins.length} · {selectedPin.city}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => handleJumpListing(1)}
-                    aria-label="Następne ogłoszenie"
-                    className="px-2 py-1 rounded-full bg-white/10 hover:bg-cyan-400 hover:text-slate-950 text-[10px] font-extrabold text-cyan-100 inline-flex items-center gap-0.5 cursor-pointer transition"
-                  >
-                    <span>Następne</span>
-                    <ChevronRight className="w-3.5 h-3.5" />
-                  </button>
-                </div>
-              )}
-
-              <div className="relative z-10 flex items-start justify-between gap-2">
-                <div className="flex items-center gap-2.5 min-w-0">
-                  <div className="relative w-10 h-10 rounded-full bg-gradient-to-br from-sky-400 to-cyan-500 text-slate-950 flex items-center justify-center font-black text-sm shrink-0 border-2 border-cyan-200/80">
-                    {selectedPin.hostName.slice(0, 1).toUpperCase()}
-                    <span className="absolute -bottom-0.5 -right-0.5 w-3 h-3 rounded-full bg-emerald-400 border-2 border-[#1a2b48]" />
-                  </div>
-                  <div className="min-w-0">
-                    <div className="font-black text-[13px] leading-tight truncate">
-                      {selectedPin.hostName}
-                    </div>
-                    <div className="text-[10.5px] text-cyan-100/85 truncate">
-                      {selectedPin.subtitle} · {selectedPin.fullPrice}
-                    </div>
-                  </div>
-                </div>
-                <div className="flex items-center gap-1 shrink-0">
-                  <button
-                    type="button"
-                    onClick={() => selectedPin.job && onOpenReviews(selectedPin.job)}
-                    className="px-2.5 py-1 rounded-full bg-white text-slate-900 font-extrabold text-[10px] inline-flex items-center gap-1 cursor-pointer hover:bg-cyan-50"
-                  >
-                    <Star className="w-2.5 h-2.5 fill-amber-400 text-amber-500" />
-                    <span>Opinie {selectedPin.ratingText}</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setSelectedCatalogId(null);
-                      onClearSelection();
-                    }}
-                    aria-label="Zamknij kartę"
-                    className="p-1 rounded-full bg-white/10 hover:bg-white/20 text-white cursor-pointer"
-                  >
-                    <X className="w-3.5 h-3.5" />
-                  </button>
-                </div>
-              </div>
-
-              <div className="relative z-10 text-[11px] font-semibold text-white/95 truncate flex items-center gap-1.5">
-                <CountryFlag code={selectedPin.countryCode} className="w-3.5 h-2.5 shrink-0" />
-                <span className="truncate">{selectedPin.title}</span>
-              </div>
-
-              <div className="relative z-10 flex items-center justify-between gap-2">
-                <div className="flex items-center gap-1.5">
-                  {onToggleSave && (
-                    <button
-                      type="button"
-                      onClick={() => onToggleSave(selectedPin.id)}
-                      aria-label="Zapisz"
-                      className={`w-8 h-8 rounded-lg border flex items-center justify-center cursor-pointer ${
-                        isSelectedSaved
-                          ? 'bg-amber-400/25 border-amber-300 text-amber-300'
-                          : 'bg-white/10 border-white/20 text-white'
-                      }`}
-                    >
-                      <Bookmark className={`w-3.5 h-3.5 ${isSelectedSaved ? 'fill-current' : ''}`} />
-                    </button>
-                  )}
-                  <button
-                    type="button"
-                    onClick={() => handleOpenSelectedMap(true)}
-                    aria-label="Street View / Mapa Google"
-                    className="w-8 h-8 rounded-lg bg-white/10 border border-white/20 text-cyan-200 flex items-center justify-center cursor-pointer"
-                  >
-                    <Footprints className="w-3.5 h-3.5" />
-                  </button>
-                  {selectedPin.job?.status === 'OPEN' && (
-                    <button
-                      type="button"
-                      onClick={() => onAcceptOrAssign(selectedPin.job!)}
-                      className="px-2.5 h-8 rounded-lg bg-amber-400 hover:bg-amber-300 text-slate-950 font-black text-[10px] cursor-pointer"
-                    >
-                      {selectedPin.kind === 'WORKER' ? 'Zleć' : 'Przyjmij'}
-                    </button>
-                  )}
-                </div>
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    if (selectedPin.job) onOpenChat(selectedPin.job);
-                    else if (selectedPin.catalogItem) onOpenCatalogChat?.(selectedPin.catalogItem);
-                  }}
-                  className="px-3.5 py-1.5 rounded-full bg-gradient-to-r from-cyan-400 to-sky-500 hover:from-cyan-300 hover:to-sky-400 text-slate-950 font-black text-[11px] inline-flex items-center gap-1 shadow-[0_0_16px_rgba(34,211,238,0.6)] cursor-pointer"
-                >
-                  <MessageSquare className="w-3.5 h-3.5" />
-                  <span>Czat / Wideo</span>
-                </button>
-              </div>
-            </div>
-          )}
-
-          {/* Quick bottom bar when card is closed so user can switch offers right on the globe/galaxy */}
-          {!selectedPin && activeStage !== 'STREET' && (
-            <div className="absolute bottom-3 left-3 right-3 z-30 flex items-center justify-between gap-2 pointer-events-none">
-              {onToggleLiveGps ? (
-                <button
-                  type="button"
-                  onClick={onToggleLiveGps}
-                  className={`pointer-events-auto px-2.5 py-1.5 rounded-full border text-[9.5px] font-black inline-flex items-center gap-1 cursor-pointer transition ${
-                    isLiveGps
-                      ? 'bg-emerald-400 text-slate-950 border-white'
-                      : 'bg-[#091a34]/88 text-cyan-200 border-cyan-300/40 hover:text-white'
-                  }`}
-                >
-                  <Orbit className="w-3 h-3" />
-                  <span>{isLiveGps ? 'GPS LIVE aktywny' : 'GPS LIVE'}</span>
-                </button>
-              ) : (
-                <span />
-              )}
-
-              {displayPins.length > 0 && (
-                <button
-                  type="button"
-                  onClick={() => handleJumpListing(1)}
-                  className="pointer-events-auto px-3 py-1.5 rounded-full bg-[#091a34]/92 hover:bg-cyan-400 hover:text-slate-950 border border-cyan-300/55 text-cyan-100 text-[10px] font-black inline-flex items-center gap-1 shadow-[0_0_16px_rgba(34,211,238,0.35)] cursor-pointer transition"
-                >
-                  <ChevronLeft className="w-3 h-3" />
-                  <span>Przełącz ogłoszenia ({displayPins.length})</span>
-                  <ChevronRight className="w-3 h-3" />
-                </button>
-              )}
-            </div>
-          )}
         </div>
-      </section>
 
-      {/* Luminous Glowing Horizontal Orbital Slider Bar directly beneath the globe (1:1 graphic match!) */}
-      <div className="px-2 py-1 flex items-center gap-2.5">
-        <button
-          type="button"
-          onClick={() => handleOrbitSlider((orbitSliderDeg + 320) % 360)}
-          aria-label="Obróć globus w lewo"
-          className="text-amber-500 dark:text-amber-300 text-sm font-black hover:scale-110 cursor-pointer shrink-0"
-        >
-          ←
-        </button>
-        <input
-          type="range"
-          min={0}
-          max={360}
-          value={orbitSliderDeg}
-          onChange={(e) => handleOrbitSlider(Number(e.target.value))}
-          aria-label="Obrót globusu i przegląd świata"
-          className="cosmic-orbital-range w-full cursor-pointer"
-        />
-        <button
-          type="button"
-          onClick={() => handleOrbitSlider((orbitSliderDeg + 40) % 360)}
-          aria-label="Obróć globus w prawo"
-          className="text-cyan-500 dark:text-cyan-300 text-sm font-black hover:scale-110 cursor-pointer shrink-0"
-        >
-          →
-        </button>
-      </div>
+        {/* Announcement card BELOW the globe, so the globe stays clean. */}
+        {selectedPin && (
+          <div className="relative z-30 shrink-0 border-t border-cyan-200/35 bg-[#1a2b48] px-3 py-2.5 text-white">
+            <div className="flex items-start justify-between gap-2">
+              <div className="min-w-0">
+                <div className="text-[10px] font-black uppercase tracking-wide text-amber-200">
+                  {ui.mtcAnnouncements} · {selectedPinIndex + 1}/{displayPins.length}
+                </div>
+                <div className="font-black text-[13px] leading-tight">{selectedPin.title}</div>
+                <div className="text-[11px] text-cyan-100/90">
+                  {selectedPin.city}, {selectedPin.country}
+                </div>
+                <div className="text-[11px] font-bold text-amber-200">
+                  {ui.offersInDevelopment} — {ui.willCall}
+                </div>
+                <div className="text-[11px] text-white/85">{ui.localOneDay}</div>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setSelectedPinId(null);
+                  onClearSelection();
+                }}
+                aria-label={ui.closeCard}
+                title={ui.closeCard}
+                className="p-1.5 rounded-full bg-white/10 hover:bg-white/20 text-white cursor-pointer shrink-0"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          </div>
+        )}
+      </section>
     </div>
   );
 };
