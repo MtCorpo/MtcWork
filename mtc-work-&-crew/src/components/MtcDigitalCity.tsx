@@ -7,6 +7,7 @@ import {
 import type { AnnouncementModule, JobItem } from '../types/jobs';
 import type { GlobalCatalogEntry, WorldPillar } from '../data/globalCatalog';
 import { GALAXY_SCENE, STREET_SCENE } from '../data/sceneImages';
+import { generateScene, type SceneRequest } from '../lib/sceneGenerator';
 
 /**
  * MTC Work — tryb gry live 24/7 (korekta Mikro 2026-12-31):
@@ -227,7 +228,11 @@ export const MtcDigitalCity: React.FC<DigitalCityProps> = ({
   const [zoom, setZoom] = useState(1);
   const [region, setRegion] = useState('SWIAT');
   const [galaxy, setGalaxy] = useState(false);
-  const [camera360, setCamera360] = useState(true);
+  const [camera360, setCamera360] = useState(false);
+  const [generatorOn, setGeneratorOn] = useState(true);
+  const [generatedScene, setGeneratedScene] = useState<string | null>(null);
+  const [sceneSource, setSceneSource] = useState<string>('grafika Mikro');
+  const [sceneLoading, setSceneLoading] = useState(false);
   const [place, setPlace] = useState<{ lat: number; lng: number } | null>(null);
   const [heading, setHeading] = useState(0);
   const [tilt, setTilt] = useState({ x: 0, y: 0 });
@@ -339,6 +344,28 @@ export const MtcDigitalCity: React.FC<DigitalCityProps> = ({
 
   const safeIdx = cards.length ? Math.min(cardIdx, cards.length - 1) : 0;
   const card = cards[safeIdx];
+
+  /* generator grafik: cyfrowe kraje/miasta/ulice aktualizowane na bieżąco
+     z ruchem awatara (sektor ulicy) i zmianą kraju/miasta/kategorii */
+  const sceneSector = Math.floor(Math.hypot(world.x, world.y) / 260);
+  useEffect(() => {
+    if (!generatorOn || galaxy) return undefined;
+    const req: SceneRequest = {
+      region, city: (card?.city || searchQuery.trim() || 'Olkusz'), sector: sceneSector, category,
+    };
+    let cancelled = false;
+    setSceneLoading(true);
+    const t = window.setTimeout(() => {
+      generateScene(req).then((res) => {
+        if (cancelled) return;
+        setGeneratedScene(res.url);
+        setSceneSource(res.source === 'pollinations' ? 'generator Pollinations' : res.source === 'cache' ? 'generator (cache)' : 'generator proceduralny');
+        setSceneLoading(false);
+      }).catch(() => { if (!cancelled) setSceneLoading(false); });
+    }, 450);
+    return () => { cancelled = true; window.clearTimeout(t); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [generatorOn, galaxy, region, category, sceneSector, card?.city, searchQuery]);
 
   useEffect(() => { setWalking(true); const t = setTimeout(() => setWalking(false), 900); return () => clearTimeout(t); }, [pos]);
   const moveTo = (clientX: number, clientY: number) => {
@@ -516,7 +543,7 @@ export const MtcDigitalCity: React.FC<DigitalCityProps> = ({
             className="shrink-0 cursor-pointer rounded-full bg-amber-400 px-3 py-1.5 text-[11px] font-black text-slate-950">Przyjmij</button>
         )}
         {liveMode && (
-          <button type="button" onClick={() => { setChatPartner(card.name); setMessengerOpen(true); }}>
+          <button type="button" onClick={() => { setChatPartner(card.name); setMessengerOpen(true); }}
             className="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-full bg-cyan-300 px-3 py-1.5 text-[11px] font-black text-slate-950">
             <Video className="h-3.5 w-3.5" /> Czat
           </button>
@@ -574,7 +601,7 @@ export const MtcDigitalCity: React.FC<DigitalCityProps> = ({
             src={streetViewUrl} className="absolute inset-0 h-full w-full border-0" loading="lazy"
             referrerPolicy="no-referrer-when-downgrade" allowFullScreen />
         ) : (
-        <img src={galaxy ? GALAXY_SCENE : STREET_SCENE} alt="" aria-hidden="true" draggable={false}
+        <img src={galaxy ? GALAXY_SCENE : (generatorOn && generatedScene ? generatedScene : STREET_SCENE)} alt="" aria-hidden="true" draggable={false}
           className="absolute inset-0 h-full w-full object-cover"
           style={{
             transform: `scale(${1.32 + spread * 0.22}) translate(${tilt.x * -16 - Math.max(-150, Math.min(150, world.x))}px, ${tilt.y * -12 - Math.max(-90, Math.min(90, world.y))}px)`,
@@ -616,6 +643,9 @@ export const MtcDigitalCity: React.FC<DigitalCityProps> = ({
                 style={{ animation: 'mtcPersonGlow 2.6s ease-in-out infinite' }}>
                 <span className="sr-only">{person.name} {person.icon}{friends.includes(person.name) ? ' w znajomych' : ''}</span>
               </button>
+              <span aria-hidden="true" className="pointer-events-none absolute -top-9 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full bg-black/55 px-2 py-0.5 text-[9px] font-black text-cyan-100 backdrop-blur-md">
+                {person.name} {person.icon} {person.name === 'Chen_Li' ? 'Hello → Cześć' : person.name === 'Elena' ? 'Hola → Cześć' : 'Szukam zlecenia'}
+              </span>
               {selectedPerson === person.name && (
                 <div className="absolute bottom-full left-1/2 z-30 mb-1 w-40 -translate-x-1/2 rounded-2xl bg-black/55 p-2 backdrop-blur-xl" role="menu" aria-label={`Akcje: ${person.name}`}>
                   <div className="mb-1 text-[10px] font-black text-cyan-100">{person.name}</div>
@@ -706,6 +736,32 @@ export const MtcDigitalCity: React.FC<DigitalCityProps> = ({
         </button>
       </div>
 
+      {/* karty jak na wideo: 01 / 02 / 03 */}
+      {!galaxy && barsVisible && (
+        <div className="absolute left-2 top-[132px] z-40 flex w-[118px] flex-col gap-1.5" aria-label="Karty MTC Work">
+          <button type="button" onClick={() => { pickCategory('ZLECENIA'); setDrawerOpen(true); pokeBars(); }}
+            className="cursor-pointer rounded-2xl border border-cyan-300/25 bg-[#04101f]/75 px-2.5 py-2 text-left backdrop-blur-xl">
+            <span className="text-[9px] font-black tracking-widest text-amber-300">01</span>
+            <span className="block text-[10.5px] font-black text-white">SZUKAJ ZLECEŃ</span>
+            <span className="block truncate text-[9px] font-bold text-slate-200">{card ? card.title : '776 ogłoszeń MTC'}</span>
+          </button>
+          <button type="button" onClick={() => { pickCategory('ZWIEDZANIE'); pokeBars(); }}
+            className="cursor-pointer rounded-2xl border border-cyan-300/25 bg-[#04101f]/75 px-2.5 py-2 text-left backdrop-blur-xl">
+            <span className="text-[9px] font-black tracking-widest text-amber-300">02</span>
+            <span className="block text-[10.5px] font-black text-white">ODKRYWAJ MIASTO</span>
+            <span className="block truncate text-[9px] font-bold text-slate-200">{card ? card.city : 'Olkusz'} · sektor {sceneSector}</span>
+          </button>
+          <button type="button" onClick={() => { setChatPartner(selectedPerson || 'Chen_Li'); setMessengerOpen(true); pokeBars(); }}
+            className="cursor-pointer rounded-2xl border border-cyan-300/25 bg-[#04101f]/75 px-2.5 py-2 text-left backdrop-blur-xl">
+            <span className="text-[9px] font-black tracking-widest text-amber-300">03</span>
+            <span className="block text-[10.5px] font-black text-white">TŁUMACZENIE LIVE</span>
+            <span className="block text-[9px] font-bold text-slate-200">EN → PL · Hello / Cześć</span>
+          </button>
+          <span className="rounded-full bg-black/45 px-2 py-1 text-center text-[8.5px] font-black text-cyan-100 backdrop-blur-md">
+            {sceneLoading ? 'Generuję scenę…' : sceneSource}
+          </span>
+        </div>
+      )}
       {/* minimapka u góry: pozycja w realnym świecie */}
       {!galaxy && (
         <div className={`absolute right-2 top-[132px] z-40 h-[86px] w-[118px] overflow-hidden rounded-2xl ${glass} ${barAnim} ${barsVisible ? 'opacity-100' : 'pointer-events-none opacity-0'}`}
@@ -765,6 +821,10 @@ export const MtcDigitalCity: React.FC<DigitalCityProps> = ({
           <button type="button" aria-expanded={drawerOpen} onClick={() => { setDrawerOpen((v) => !v); pokeBars(); }}
             className="inline-flex cursor-pointer items-center gap-1 rounded-full bg-white/10 px-3 py-1.5 text-[11px] font-black text-white">
             {drawerOpen ? <ChevronDown className="h-4 w-4" /> : <ChevronUp className="h-4 w-4" />} Oferty
+          </button>
+          <button type="button" aria-pressed={generatorOn} onClick={() => { setGeneratorOn((v) => !v); setCamera360(false); setGalaxy(false); pokeBars(); }}
+            className={`inline-flex cursor-pointer items-center gap-1 rounded-full px-3 py-1.5 text-[11px] font-black ${generatorOn && !galaxy && !camera360 ? 'bg-amber-300 text-slate-950' : 'bg-white/10 text-white'}`}>
+            Generator
           </button>
           <button type="button" aria-pressed={camera360} onClick={() => { setCamera360((v) => !v); setGalaxy(false); pokeBars(); }}
             className={`inline-flex cursor-pointer items-center gap-1 rounded-full px-3 py-1.5 text-[11px] font-black ${camera360 && !galaxy ? 'bg-cyan-300 text-slate-950' : 'bg-white/10 text-white'}`}>
