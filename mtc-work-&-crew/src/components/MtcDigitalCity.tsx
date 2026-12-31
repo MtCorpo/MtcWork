@@ -6,6 +6,7 @@ import {
 } from 'lucide-react';
 import type { AnnouncementModule, JobItem } from '../types/jobs';
 import type { GlobalCatalogEntry, WorldPillar } from '../data/globalCatalog';
+import { GALAXY_SCENE, STREET_SCENE } from '../data/sceneImages';
 
 /**
  * MTC Work — tryb gry live 24/7 (korekta Mikro 2026-12-31):
@@ -124,108 +125,6 @@ const BigAvatar: React.FC<{ walking: boolean }> = ({ walking }) => (
       <circle cx="50" cy="24" r="16" fill="#f6cfa5" />
       <path d="M34 26 Q32 6 50 6 Q68 6 66 26 Q66 38 58 36 Q50 40 42 36 Q34 38 34 26 Z" fill="#1f2937" />
     </svg>
-  </div>
-);
-
-/* ---------------- Galaktyka: nakładka kosmosu ---------------- */
-
-const STARS = Array.from({ length: 240 }, (_, i) => {
-  const seed = (i * 2654435761) % 10000;
-  return {
-    x: (seed % 1000) / 10,
-    y: ((seed * 7) % 1000) / 10,
-    r: 0.6 + ((seed * 13) % 18) / 10,
-    depth: 0.3 + ((seed * 29) % 70) / 100,
-    delay: ((seed * 3) % 30) / 10,
-  };
-});
-
-const GalaxyOverlay: React.FC<{ tilt: { x: number; y: number }; spread: number }> = ({ tilt, spread }) => (
-  <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true"
-    style={{ background: 'radial-gradient(ellipse at 50% 120%, rgba(56,189,248,.28), transparent 55%), radial-gradient(ellipse at 15% 10%, rgba(168,85,247,.30), transparent 50%), radial-gradient(ellipse at 85% 20%, rgba(236,72,153,.20), transparent 50%), linear-gradient(180deg,#01030d 0%,#050b24 45%,#0a1230 100%)' }}>
-    {/* mgławice / ramię galaktyki */}
-    <div className="absolute left-1/2 top-1/2 h-[140vmax] w-[140vmax] -translate-x-1/2 -translate-y-1/2 rounded-full opacity-70"
-      style={{
-        transform: `translate(calc(-50% + ${tilt.x * -18}px), calc(-50% + ${tilt.y * -18}px)) rotate(${tilt.x * 1.6}deg) scale(${1 + spread * 0.55})`,
-        background: 'conic-gradient(from 20deg, transparent 0deg, rgba(125,211,252,.20) 40deg, transparent 90deg, rgba(192,132,252,.18) 150deg, transparent 210deg, rgba(52,211,153,.14) 280deg, transparent 340deg)',
-        filter: 'blur(28px)',
-        transition: 'transform .25s ease-out',
-      }} />
-    <svg className="absolute inset-0 h-full w-full" preserveAspectRatio="none" viewBox="0 0 100 100">
-      {STARS.map((s, i) => (
-        <circle key={i}
-          cx={50 + (s.x - 50) * (1 + spread * s.depth) + tilt.x * s.depth * 1.4}
-          cy={50 + (s.y - 50) * (1 + spread * s.depth) + tilt.y * s.depth * 1.4}
-          r={s.r / 6} fill="#fff"
-          style={{ animation: `mtcTwinkle ${2.4 + s.delay}s ease-in-out ${s.delay}s infinite` }} />
-      ))}
-    </svg>
-    <div className="absolute left-1/2 top-[16%] -translate-x-1/2 text-center"
-      style={{ transform: `translate(calc(-50% + ${tilt.x * 10}px), ${tilt.y * 10}px)`, transition: 'transform .25s ease-out' }}>
-      <div className="text-[10px] font-black uppercase tracking-[0.35em] text-cyan-100/90" style={{ textShadow: '0 0 18px rgba(103,232,249,.9)' }}>
-        Galaktyka MTC · 192 stolice
-      </div>
-      <div className="mt-1 text-[10px] font-bold text-slate-200/80">Ruszaj smartfonem — kosmos rozkłada się z Tobą</div>
-    </div>
-  </div>
-);
-
-/* Globus w kosmosie 1:1 z grafiką referencyjną: świecąca Ziemia,
-   orbity, piny stolic, awatar na Europie, START LIVE, [PL ⇄ CN]. */
-const GlobeInGalaxy: React.FC<{ tilt: { x: number; y: number }; spread: number }> = ({ tilt, spread }) => (
-  <div className="pointer-events-none absolute inset-0 z-30 flex items-center justify-center" aria-hidden="true">
-    <div className="relative" style={{
-      width: 'min(88vw, 430px)', height: 'min(88vw, 430px)',
-      transform: `translate(${tilt.x * 22}px, ${tilt.y * 16}px) scale(${1 + spread * 0.18})`,
-      transition: 'transform .25s ease-out',
-    }}>
-      {/* orbity */}
-      <div className="absolute inset-[-9%] rounded-full border border-cyan-300/35" style={{ transform: 'rotate(-18deg) scaleY(.42)' }} />
-      <div className="absolute inset-[-13%] rounded-full border border-cyan-200/25" style={{ transform: 'rotate(24deg) scaleY(.38)' }} />
-      <div className="absolute inset-[-5%] rounded-full border border-sky-300/20" style={{ transform: 'rotate(62deg) scaleY(.5)' }} />
-      {/* sfera Ziemi */}
-      <div className="absolute inset-0 overflow-hidden rounded-full"
-        style={{
-          background: 'radial-gradient(circle at 38% 30%, rgba(186,230,253,.95), rgba(56,130,190,.92) 34%, rgba(14,60,110,.96) 62%, rgba(3,18,42,1) 88%)',
-          boxShadow: '0 0 70px 12px rgba(56,189,248,.45), inset -34px -24px 70px rgba(1,6,20,.85), inset 18px 14px 44px rgba(186,230,253,.35)',
-        }}>
-        <svg className="absolute inset-0 h-full w-full" viewBox="0 0 200 200">
-          {/* kontynenty: Europa/Afryka/Azja/Ameryki, styl cyfrowej mapy */}
-          <g fill="rgba(203,225,245,.88)" stroke="rgba(125,211,252,.75)" strokeWidth="0.7">
-            <path d="M86 34 L104 26 L118 34 L112 46 L122 52 L108 60 L96 54 L88 62 L80 50 L74 40 Z" />
-            <path d="M88 66 L108 62 L118 76 L112 104 L100 128 L90 108 L82 84 Z" />
-            <path d="M122 40 L152 30 L172 48 L160 66 L138 62 L126 74 L118 56 Z" />
-            <path d="M30 52 L56 40 L66 56 L52 72 L36 68 Z" />
-            <path d="M46 82 L62 84 L58 112 L46 128 L38 102 Z" />
-            <path d="M148 104 L168 100 L174 116 L156 124 Z" />
-          </g>
-          <g stroke="rgba(147,197,253,.35)" strokeWidth="0.5" fill="none">
-            {[40, 70, 100, 130, 160].map((y) => <path key={y} d={`M8 ${y} Q100 ${y + 16} 192 ${y}`} />)}
-            {[40, 70, 100, 130, 160].map((x) => <path key={x} d={`M${x} 6 Q${x + (x < 100 ? -18 : 18)} 100 ${x} 194`} />)}
-          </g>
-          {/* piny stolic */}
-          {[[96, 44], [104, 52], [88, 58], [128, 48], [146, 58], [100, 92], [52, 60], [50, 104], [160, 112], [76, 36], [116, 70], [134, 84]].map(([x, y], i) => (
-            <g key={i}>
-              <circle cx={x} cy={y} r="4.5" fill={i % 3 ? 'rgba(34,211,238,.28)' : 'rgba(250,204,21,.30)'} />
-              <circle cx={x} cy={y} r="1.9" fill={i % 3 ? '#22d3ee' : '#facc15'} />
-            </g>
-          ))}
-        </svg>
-        <div className="absolute inset-0 rounded-full" style={{ background: 'radial-gradient(circle at 30% 24%, rgba(255,255,255,.34), transparent 42%)' }} />
-      </div>
-      {/* awatar na Europie + START LIVE + translator */}
-      <div className="absolute left-[47%] top-[24%] -translate-x-1/2 text-center">
-        <div className="mb-1 whitespace-nowrap rounded-md bg-slate-950/70 px-1.5 py-0.5 text-[8.5px] font-black text-cyan-100 backdrop-blur-sm">PL ⇄ CN ▂▅▃</div>
-        <svg width="34" height="52" viewBox="0 0 44 62" className="mx-auto block" role="img" aria-label="Awatar na Europie">
-          <ellipse cx="22" cy="58" rx="14" ry="3.5" fill="none" stroke="#34d399" strokeWidth="2.4" />
-          <path d="M22 34 L16 56 M22 34 L28 56" stroke="#0f172a" strokeWidth="6" strokeLinecap="round" />
-          <path d="M14 16 Q22 12 30 16 L28 36 Q22 39 16 36 Z" fill="#1e3a5f" />
-          <circle cx="22" cy="9" r="6.5" fill="#f2c79b" />
-          <path d="M15.5 8 Q22 1 28.5 8 L28.5 5 Q22 0 15.5 5 Z" fill="#111827" />
-        </svg>
-        <div className="mt-0.5 whitespace-nowrap rounded-full bg-slate-950/75 px-2.5 py-0.5 text-[9px] font-black tracking-wide text-cyan-50 backdrop-blur-sm">START LIVE</div>
-      </div>
-    </div>
   </div>
 );
 
@@ -559,68 +458,27 @@ export const MtcDigitalCity: React.FC<DigitalCityProps> = ({
         onClick={(e) => moveTo(e.clientX, e.clientY)} onKeyDown={onKey}
         className="absolute inset-0 overflow-hidden outline-none"
         style={{ background: galaxy ? '#01030d' : 'linear-gradient(180deg,#0b1e3a 0%,#12294d 34%,#1a3358 52%,#0a1c33 100%)' }}>
-        {galaxy && <GalaxyOverlay tilt={tilt} spread={spread} />}
-        {galaxy && <GlobeInGalaxy tilt={tilt} spread={spread} />}
+        {/* Sceny 1:1 z grafik Mikro: ulica Olkusz Rynek / globus w galaktyce */}
+        <img src={galaxy ? GALAXY_SCENE : STREET_SCENE} alt="" aria-hidden="true" draggable={false}
+          className="absolute inset-0 h-full w-full object-cover"
+          style={{
+            transform: `scale(${1.06 + spread * 0.22}) translate(${tilt.x * -16}px, ${tilt.y * -12}px)`,
+            transition: 'transform .25s ease-out',
+          }} />
+        {galaxy && (
+          <div className="pointer-events-none absolute inset-x-0 top-[13%] z-30 text-center">
+            <div className="text-[10px] font-black uppercase tracking-[0.35em] text-cyan-100/90" style={{ textShadow: '0 0 18px rgba(103,232,249,.9)' }}>
+              Galaktyka MTC · 192 stolice
+            </div>
+            <div className="mt-1 text-[10px] font-bold text-slate-200/85">Ruszaj smartfonem — kosmos rozkłada się z Tobą</div>
+          </div>
+        )}
         <div className="absolute inset-0 transition-transform duration-300"
           style={{
             transform: `scale(${zoom}) translate(${tilt.x * -14}px, ${tilt.y * -10}px)`,
             transformOrigin: '50% 78%',
-            opacity: galaxy ? 0.82 : 1,
+            opacity: galaxy ? 0 : 1, pointerEvents: galaxy ? 'none' : 'auto',
           }}>
-          {[0, 1, 2, 3, 4].map((i) => (
-            <React.Fragment key={i}>
-              <div className="absolute"
-                style={{ left: `${i * 6.5}%`, bottom: `${34 + i * 3.4}%`, width: `${15 - i * 1.9}%`, height: `${52 - i * 6.5}%`,
-                  background: `linear-gradient(90deg,rgba(36,26,18,.92),rgba(87,64,42,.92) ${55 + i * 9}%,rgba(44,62,87,.92))`, transform: 'skewY(3deg)', borderRadius: 4 }}>
-                <div className="grid grid-cols-2 gap-1 p-1.5">
-                  {Array.from({ length: 10 }).map((_, w) => (
-                    <span key={w} className="block h-2.5 rounded-[2px]" style={{ background: (w + i) % 3 ? 'rgba(254,215,170,.9)' : 'rgba(125,211,252,.45)' }} />
-                  ))}
-                </div>
-              </div>
-              <div className="absolute"
-                style={{ right: `${i * 6.5}%`, bottom: `${34 + i * 3.4}%`, width: `${15 - i * 1.9}%`, height: `${52 - i * 6.5}%`,
-                  background: `linear-gradient(270deg,rgba(36,26,18,.92),rgba(87,64,42,.92) ${55 + i * 9}%,rgba(44,62,87,.92))`, transform: 'skewY(-3deg)', borderRadius: 4 }}>
-                <div className="grid grid-cols-2 gap-1 p-1.5">
-                  {Array.from({ length: 10 }).map((_, w) => (
-                    <span key={w} className="block h-2.5 rounded-[2px]" style={{ background: (w + i) % 4 ? 'rgba(254,215,170,.9)' : 'rgba(125,211,252,.45)' }} />
-                  ))}
-                </div>
-              </div>
-            </React.Fragment>
-          ))}
-          {/* ulice, chodniki, witryny, dachy — cyfrowe miasto jak w grach */}
-          <div className="absolute inset-x-0 bottom-[30%] h-[10%] opacity-80" style={{ background: 'linear-gradient(180deg,rgba(100,116,139,.55),rgba(51,65,85,.75))', clipPath: 'polygon(0 70%,38% 0,62% 0,100% 70%,100% 100%,0 100%)' }} />
-          {[8, 20, 72, 84].map((x) => (
-            <div key={`shop-${x}`} className="absolute bottom-[36%] h-[7%] w-[11%] rounded-t-md border border-amber-200/40"
-              style={{ left: `${x}%`, background: 'linear-gradient(180deg,rgba(251,191,36,.55),rgba(120,53,15,.85))', boxShadow: '0 0 18px rgba(251,191,36,.35)' }} />
-          ))}
-          {[4, 16, 76, 88].map((x) => (
-            <div key={`roof-${x}`} className="absolute bottom-[82%] h-[4%] w-[13%]"
-              style={{ left: `${x}%`, background: 'linear-gradient(180deg,#7f1d1d,#450a0a)', clipPath: 'polygon(50% 0,100% 100%,0 100%)' }} />
-          ))}
-          {[18, 30, 64, 78].map((x) => (
-            <div key={`tree-${x}`} className="absolute bottom-[34%]" style={{ left: `${x}%` }}>
-              <div className="h-7 w-7 rounded-full bg-emerald-700/90 shadow-[0_0_12px_rgba(16,185,129,.45)]" />
-              <div className="mx-auto h-4 w-1 bg-amber-900" />
-            </div>
-          ))}
-          <svg className="absolute inset-x-0 bottom-0 h-[34%] w-full" viewBox="0 0 100 34" preserveAspectRatio="none" aria-hidden="true">
-            {[6, 12, 18, 24, 30].map((y) => <line key={y} x1={50 - y * 1.1} y1={y} x2={50 + y * 1.1} y2={y} stroke="rgba(248,250,252,.55)" strokeWidth="0.7" strokeDasharray="3 2" />)}
-          </svg>
-          {[26, 38, 62, 74].map((x, i) => (
-            <div key={x} className="absolute" style={{ left: `${x}%`, bottom: `${40 + (i % 2) * 7}%` }}>
-              <div className="h-2 w-2 rounded-full bg-amber-200 shadow-[0_0_14px_6px_rgba(251,191,36,0.55)]" />
-              <div className="mx-auto h-10 w-[2px] bg-slate-700" />
-            </div>
-          ))}
-          <div className="absolute inset-x-0 bottom-0 h-[48%]"
-            style={{ background: 'linear-gradient(180deg,rgba(58,47,40,.95),rgba(25,20,17,.97) 70%)', clipPath: 'polygon(40% 0,60% 0,100% 100%,0 100%)' }} />
-          <svg className="absolute inset-x-0 bottom-0 h-[48%] w-full" viewBox="0 0 100 48" preserveAspectRatio="none" aria-hidden="true">
-            {[5, 12, 21, 32, 44].map((y) => <line key={y} x1="0" y1={y} x2="100" y2={y} stroke="rgba(103,232,249,.5)" strokeWidth="0.3" />)}
-            {[2, 18, 34, 50, 66, 82, 98].map((x) => <line key={x} x1="50" y1="0" x2={x} y2="48" stroke="rgba(103,232,249,.45)" strokeWidth="0.3" />)}
-            <polyline points="30,40 44,30 50,38 64,28 76,36" fill="none" stroke="rgba(52,211,153,.8)" strokeWidth="0.45" strokeDasharray="1.6 1.2" />
-          </svg>
           {DEMO_PINS.map((pin) => (
             <button key={pin.label} type="button" aria-label={pin.label.replace('\n', ' ')}
               onClick={(e) => { e.stopPropagation(); pickCategory(pin.cat); pokeBars(); }}
