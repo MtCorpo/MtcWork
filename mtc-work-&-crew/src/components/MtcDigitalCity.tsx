@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   BedDouble, Briefcase, Bus, ChevronDown, ChevronLeft, ChevronRight, ChevronUp,
   Compass, Globe2, Map as MapIcon, Menu, MessageCircle, Navigation, Orbit,
-  Search, Shirt, Star, Video, X,
+  Search, Shirt, Star, Video, X, UserPlus, Camera, KeyRound, Wifi, TrainFront, Route, Wrench, Hammer, Landmark, Coffee,
 } from 'lucide-react';
 import type { AnnouncementModule, JobItem } from '../types/jobs';
 import type { GlobalCatalogEntry, WorldPillar } from '../data/globalCatalog';
@@ -117,13 +117,12 @@ const BigAvatar: React.FC<{ walking: boolean }> = ({ walking }) => (
       <path d="M33 40 Q50 31 67 40 L64 74 Q50 80 36 74 Z" fill="#0e7490" stroke="#67e8f9" strokeWidth="2" />
       <path d="M36 46 L24 66" stroke="#f6cfa5" strokeWidth="9" strokeLinecap="round" />
       <path d="M64 46 L76 66" stroke="#f6cfa5" strokeWidth="9" strokeLinecap="round" />
-      <rect x="58" y="42" width="15" height="22" rx="6" fill="#d97706" />
+      {/* widok od tyłu: plecak, tył głowy, bez twarzy */}
+      <rect x="38" y="38" width="24" height="30" rx="8" fill="#d97706" stroke="#fbbf24" strokeWidth="2" />
+      <rect x="43" y="45" width="14" height="12" rx="4" fill="#92400e" />
+      <circle cx="50" cy="56" r="4" fill="#facc15" />
       <circle cx="50" cy="24" r="16" fill="#f6cfa5" />
-      <path d="M34 22 Q50 4 66 22 L66 16 Q50 2 34 16 Z" fill="#1f2937" />
-      <circle cx="44" cy="25" r="3.4" fill="#111827" /><circle cx="56" cy="25" r="3.4" fill="#111827" />
-      <circle cx="45.2" cy="23.8" r="1.2" fill="#fff" /><circle cx="57.2" cy="23.8" r="1.2" fill="#fff" />
-      <path d="M45 32 Q50 35 55 32" stroke="#b45309" strokeWidth="2" fill="none" strokeLinecap="round" />
-      <circle cx="50" cy="56" r="5" fill="#facc15" />
+      <path d="M34 26 Q32 6 50 6 Q68 6 66 26 Q66 38 58 36 Q50 40 42 36 Q34 38 34 26 Z" fill="#1f2937" />
     </svg>
   </div>
 );
@@ -247,12 +246,13 @@ export interface DigitalCityProps {
   onSelectJob: (job: JobItem) => void;
   onChatJob: (job: JobItem) => void;
   onChatCatalog: (item: GlobalCatalogEntry) => void;
+  onLiveModeChange?: (live: boolean) => void;
   nav: NavDrawerProps;
 }
 
 export const MtcDigitalCity: React.FC<DigitalCityProps> = ({
   jobs, catalogItems, searchQuery, onSearchChange, onChangePillar,
-  userLocation, onSelectJob, onChatJob, onChatCatalog, nav,
+  userLocation, onSelectJob, onChatJob, onChatCatalog, onLiveModeChange, nav,
 }) => {
   const [category, setCategory] = useState<CityCategory>('ZLECENIA');
   const [radiusKm, setRadiusKm] = useState(10);
@@ -271,11 +271,32 @@ export const MtcDigitalCity: React.FC<DigitalCityProps> = ({
   const [motionNote, setMotionNote] = useState('');
   const [barsVisible, setBarsVisible] = useState(true);
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [selectedPerson, setSelectedPerson] = useState<string | null>(null);
+  const [friends, setFriends] = useState<string[]>([]);
+  const [friendNote, setFriendNote] = useState('');
+  const [peoplePos, setPeoplePos] = useState([
+    { name: 'MTC_Kamil', x: 30, y: 66, shirt: '#334155', icon: '💬', vx: 0.22 },
+    { name: 'Chen_Li', x: 64, y: 60, shirt: '#9a3412', icon: '💬', vx: -0.18 },
+    { name: 'Elena', x: 76, y: 70, shirt: '#7e22ce', icon: '📞', vx: 0.15 },
+  ]);
   const sceneRef = useRef<HTMLDivElement | null>(null);
   const hideTimer = useRef<number | null>(null);
   const dragRef = useRef<{ x: number; y: number } | null>(null);
   const origin = userLocation || { lat: 50.2912, lng: 19.563 }; // Olkusz (demo)
 
+  useEffect(() => { onLiveModeChange?.(liveMode); }, [liveMode, onLiveModeChange]);
+  useEffect(() => {
+    if (!liveMode) return undefined;
+    const id = window.setInterval(() => {
+      setPeoplePos((prev) => prev.map((person) => {
+        let x = person.x + person.vx;
+        let vx = person.vx;
+        if (x < 14 || x > 88) { vx = -vx; x = Math.max(14, Math.min(88, x)); }
+        return { ...person, x, vx, y: person.y + Math.sin(Date.now() / 900 + x) * 0.03 };
+      }));
+    }, 90);
+    return () => window.clearInterval(id);
+  }, [liveMode]);
   useEffect(() => { setWalking(true); const t = setTimeout(() => setWalking(false), 1200); return () => clearTimeout(t); }, [pos]);
 
   /* auto-hide pasków w trybie gry: pokazują się na tap/ruch, chowają po 3,5 s */
@@ -398,17 +419,38 @@ export const MtcDigitalCity: React.FC<DigitalCityProps> = ({
     { id: 'SWIAT', label: '🌐 Świat' }, { id: 'POLSKA', label: '🇵🇱 Polska' },
     { id: 'NIEMCY', label: '🇩🇪 Niemcy' }, { id: 'HISZPANIA', label: '🇪🇸 Hiszpania' },
   ];
+  const CATEGORY_ICONS: Record<CityCategory, Array<{ label: string; icon: React.ReactNode; query: string }>> = {
+    ZLECENIA: [
+      { label: 'Kierowca', icon: <Briefcase className="h-4 w-4" />, query: 'kierowca' },
+      { label: 'Budowa', icon: <Hammer className="h-4 w-4" />, query: 'budowa' },
+      { label: 'Remont', icon: <Wrench className="h-4 w-4" />, query: 'remont' },
+      { label: 'Wszystkie', icon: <Search className="h-4 w-4" />, query: '' },
+    ],
+    NOCLEGI: [
+      { label: 'Hostel', icon: <BedDouble className="h-4 w-4" />, query: 'hostel' },
+      { label: 'Klucz', icon: <KeyRound className="h-4 w-4" />, query: '' },
+      { label: 'Wi-Fi', icon: <Wifi className="h-4 w-4" />, query: '' },
+      { label: 'Kawa', icon: <Coffee className="h-4 w-4" />, query: '' },
+    ],
+    KOMUNIKACJA: [
+      { label: 'Bus', icon: <Bus className="h-4 w-4" />, query: 'bus' },
+      { label: 'Pociąg', icon: <TrainFront className="h-4 w-4" />, query: '' },
+      { label: 'Trasa', icon: <Route className="h-4 w-4" />, query: '' },
+      { label: 'Mapa', icon: <MapIcon className="h-4 w-4" />, query: '' },
+    ],
+    ZWIEDZANIE: [
+      { label: 'Rynek', icon: <Landmark className="h-4 w-4" />, query: 'rynek' },
+      { label: 'Foto', icon: <Camera className="h-4 w-4" />, query: '' },
+      { label: 'Kompas', icon: <Compass className="h-4 w-4" />, query: '' },
+      { label: 'Mapa', icon: <MapIcon className="h-4 w-4" />, query: '' },
+    ],
+  };
   const DEMO_PINS = [
     { label: 'Zlecenie:\nKierowca (240 Zł)', x: 22, y: 20, color: '#22d3ee', cat: 'ZLECENIA' as CityCategory },
     { label: 'Nocleg:\nHostelik MTC', x: 40, y: 26, color: '#facc15', cat: 'NOCLEGI' as CityCategory },
     { label: 'Zlecenie:\nBudowa / Remont', x: 56, y: 30, color: '#fb7185', cat: 'ZLECENIA' as CityCategory },
     { label: 'Transport:\nBus 10km', x: 66, y: 36, color: '#38bdf8', cat: 'KOMUNIKACJA' as CityCategory },
     { label: 'Zlecenie:\nKierowca (240', x: 84, y: 22, color: '#22d3ee', cat: 'ZLECENIA' as CityCategory },
-  ];
-  const DEMO_PEOPLE = [
-    { name: 'MTC_Kamil', x: 30, y: 66, shirt: '#334155', icon: '💬' },
-    { name: 'Chen_Li', x: 64, y: 60, shirt: '#9a3412', icon: '💬' },
-    { name: 'Elena', x: 76, y: 68, shirt: '#7e22ce', icon: '📞' },
   ];
 
   const glass = 'border border-cyan-300/25 bg-[#04101f]/70 shadow-[0_10px_34px_rgba(2,8,23,0.55)] backdrop-blur-xl';
@@ -547,6 +589,25 @@ export const MtcDigitalCity: React.FC<DigitalCityProps> = ({
               </div>
             </React.Fragment>
           ))}
+          {/* ulice, chodniki, witryny, dachy — cyfrowe miasto jak w grach */}
+          <div className="absolute inset-x-0 bottom-[30%] h-[10%] opacity-80" style={{ background: 'linear-gradient(180deg,rgba(100,116,139,.55),rgba(51,65,85,.75))', clipPath: 'polygon(0 70%,38% 0,62% 0,100% 70%,100% 100%,0 100%)' }} />
+          {[8, 20, 72, 84].map((x) => (
+            <div key={`shop-${x}`} className="absolute bottom-[36%] h-[7%] w-[11%] rounded-t-md border border-amber-200/40"
+              style={{ left: `${x}%`, background: 'linear-gradient(180deg,rgba(251,191,36,.55),rgba(120,53,15,.85))', boxShadow: '0 0 18px rgba(251,191,36,.35)' }} />
+          ))}
+          {[4, 16, 76, 88].map((x) => (
+            <div key={`roof-${x}`} className="absolute bottom-[82%] h-[4%] w-[13%]"
+              style={{ left: `${x}%`, background: 'linear-gradient(180deg,#7f1d1d,#450a0a)', clipPath: 'polygon(50% 0,100% 100%,0 100%)' }} />
+          ))}
+          {[18, 30, 64, 78].map((x) => (
+            <div key={`tree-${x}`} className="absolute bottom-[34%]" style={{ left: `${x}%` }}>
+              <div className="h-7 w-7 rounded-full bg-emerald-700/90 shadow-[0_0_12px_rgba(16,185,129,.45)]" />
+              <div className="mx-auto h-4 w-1 bg-amber-900" />
+            </div>
+          ))}
+          <svg className="absolute inset-x-0 bottom-0 h-[34%] w-full" viewBox="0 0 100 34" preserveAspectRatio="none" aria-hidden="true">
+            {[6, 12, 18, 24, 30].map((y) => <line key={y} x1={50 - y * 1.1} y1={y} x2={50 + y * 1.1} y2={y} stroke="rgba(248,250,252,.55)" strokeWidth="0.7" strokeDasharray="3 2" />)}
+          </svg>
           {[26, 38, 62, 74].map((x, i) => (
             <div key={x} className="absolute" style={{ left: `${x}%`, bottom: `${40 + (i % 2) * 7}%` }}>
               <div className="h-2 w-2 rounded-full bg-amber-200 shadow-[0_0_14px_6px_rgba(251,191,36,0.55)]" />
@@ -576,18 +637,35 @@ export const MtcDigitalCity: React.FC<DigitalCityProps> = ({
               <span className="mx-auto block h-1.5 w-1.5 rounded-full" style={{ background: pin.color }} />
             </button>
           ))}
-          {DEMO_PEOPLE.map((person) => (
-            <div key={person.name} className="absolute z-10 -translate-x-1/2 text-center" style={{ left: `${person.x}%`, top: `${person.y}%` }}>
-              <div className="mb-0.5 inline-flex items-center gap-1 rounded-full bg-black/35 px-2 py-0.5 text-[9.5px] font-black text-slate-100 backdrop-blur-sm">
-                {person.name} <span aria-hidden="true">{person.icon}</span>
-              </div>
-              <svg width="44" height="62" viewBox="0 0 44 62" role="img" aria-label={`Demo osoba ${person.name}`} className="mx-auto block">
-                <ellipse cx="22" cy="58" rx="14" ry="3.5" fill="none" stroke="#22d3ee" strokeWidth="2" />
-                <path d="M22 34 L16 56 M22 34 L28 56" stroke="#1e293b" strokeWidth="6" strokeLinecap="round" />
-                <path d="M14 16 Q22 12 30 16 L28 36 Q22 39 16 36 Z" fill={person.shirt} />
-                <circle cx="22" cy="9" r="6.5" fill="#f2c79b" />
-                <path d="M15.5 8 Q22 1 28.5 8 L28.5 5 Q22 0 15.5 5 Z" fill="#1f2937" />
-              </svg>
+          {peoplePos.map((person) => (
+            <div key={person.name} className="absolute z-10 -translate-x-1/2 text-center transition-[left,top] duration-100 ease-linear" style={{ left: `${person.x}%`, top: `${person.y}%` }}>
+              <button type="button" aria-label={`Osoba ${person.name} — rozmowa i dodaj do znajomych`}
+                onClick={(e) => { e.stopPropagation(); setSelectedPerson(selectedPerson === person.name ? null : person.name); pokeBars(); }}
+                className="cursor-pointer">
+                <span className="mb-0.5 inline-flex items-center gap-1 rounded-full bg-black/35 px-2 py-0.5 text-[9.5px] font-black text-slate-100 backdrop-blur-sm">
+                  {person.name} <span aria-hidden="true">{person.icon}</span>{friends.includes(person.name) ? ' ✓' : ''}
+                </span>
+                <svg width="44" height="62" viewBox="0 0 44 62" role="img" aria-label={`Demo osoba ${person.name}`} className="mx-auto block" style={{ animation: 'mtcCityBob .5s ease-in-out infinite' }}>
+                  <ellipse cx="22" cy="58" rx="14" ry="3.5" fill="none" stroke="#22d3ee" strokeWidth="2" />
+                  <path d="M22 34 L16 56 M22 34 L28 56" stroke="#1e293b" strokeWidth="6" strokeLinecap="round" />
+                  <path d="M14 16 Q22 12 30 16 L28 36 Q22 39 16 36 Z" fill={person.shirt} />
+                  <circle cx="22" cy="9" r="6.5" fill="#f2c79b" />
+                  <path d="M15.5 8 Q22 1 28.5 8 L28.5 5 Q22 0 15.5 5 Z" fill="#1f2937" />
+                </svg>
+              </button>
+              {selectedPerson === person.name && (
+                <div className="absolute bottom-full left-1/2 z-30 mb-1 w-40 -translate-x-1/2 rounded-2xl bg-black/55 p-2 backdrop-blur-xl" role="menu" aria-label={`Akcje: ${person.name}`}>
+                  <div className="mb-1 text-[10px] font-black text-cyan-100">{person.name}</div>
+                  <button type="button" className="mb-1 flex w-full cursor-pointer items-center gap-1.5 rounded-xl bg-cyan-300 px-2.5 py-1.5 text-[11px] font-black text-slate-950"
+                    onClick={(e) => { e.stopPropagation(); setMessengerOpen(true); setSelectedPerson(null); pokeBars(); }}>
+                    <MessageCircle className="h-3.5 w-3.5" /> Rozmowa
+                  </button>
+                  <button type="button" className="flex w-full cursor-pointer items-center gap-1.5 rounded-xl bg-white/15 px-2.5 py-1.5 text-[11px] font-black text-white"
+                    onClick={(e) => { e.stopPropagation(); if (!friends.includes(person.name)) setFriends((f) => [...f, person.name]); setFriendNote(`${person.name} dodany/a do znajomych (demo)`); setSelectedPerson(null); pokeBars(); }}>
+                    <UserPlus className="h-3.5 w-3.5" /> {friends.includes(person.name) ? 'W znajomych ✓' : 'Dodaj do znajomych'}
+                  </button>
+                </div>
+              )}
             </div>
           ))}
           <div className="absolute z-20 -translate-x-1/2 text-center" style={{ left: '50%', top: '52%' }}>
@@ -640,6 +718,15 @@ export const MtcDigitalCity: React.FC<DigitalCityProps> = ({
             <button type="button" aria-label="Oddal" onClick={() => { setZoom((z) => Math.max(1, +(z - 0.1).toFixed(2))); pokeBars(); }}
               className="cursor-pointer px-2.5 py-1 text-base font-black text-white">−</button>
           </div>
+        </div>
+        <div className="mt-1.5 flex items-center gap-1.5" aria-label={`Ikony kategorii ${category}`}>
+          {CATEGORY_ICONS[category].map((item) => (
+            <button key={item.label} type="button" onClick={() => { onSearchChange(item.query); setCardIdx(0); pokeBars(); }}
+              className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-cyan-300/20 bg-[#04101f]/75 px-2.5 py-1.5 text-[10.5px] font-black text-cyan-100 backdrop-blur-xl">
+              {item.icon} {item.label}
+            </button>
+          ))}
+          {friendNote && <span className="truncate rounded-full bg-emerald-400/80 px-2.5 py-1.5 text-[10px] font-black text-slate-950">{friendNote}</span>}
         </div>
       </div>
 

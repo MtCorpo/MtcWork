@@ -295,6 +295,7 @@ export default function App() {
   }, [smsPremiumEnabled]);
   const [selectedPinJobId, setSelectedPinJobId] = useState<string | null>(null);
   const [mapViewMode, setMapViewMode] = useState<'GLOBE' | 'MAP' | 'CITY'>('CITY');
+  const [gameLive, setGameLive] = useState(false);
   const [showAvatarShop, setShowAvatarShop] = useState(false);
   const [showTranslator, setShowTranslator] = useState(false);
   const [activePillar, setActivePillar] = useState<WorldPillar>('ZLECENIA');
@@ -3012,7 +3013,7 @@ export default function App() {
         )}
 
         {/* TOP BAR */}
-        {bottomTab === 'MAP_JOBS' && (
+        {bottomTab === 'MAP_JOBS' && !gameLive && (
           <section aria-label="Globalny wybór kraju i regionu" className="mx-3.5 mt-2 mb-2 rounded-2xl border border-cyan-300/25 bg-gradient-to-r from-slate-950 via-[#071b35] to-slate-950 p-2 shadow-[0_8px_28px_rgba(2,8,23,0.35)]">
             <div className="mb-1.5 flex items-center justify-between px-1">
               <span className="text-[9px] font-black uppercase tracking-[0.2em] text-cyan-200/75">MTC WORLD • REGIONY</span>
@@ -3077,6 +3078,7 @@ export default function App() {
                   onSelectJob={(job) => setSelectedPinJobId(job.id)}
                   onChatJob={handleOpenChat}
                   onChatCatalog={handleOpenCatalogChat}
+                  onLiveModeChange={setGameLive}
                   nav={{
                     onOpenGlobe: () => setMapViewMode('GLOBE'),
                     onOpenGoogleMap: () => setMapViewMode('MAP'),
@@ -4746,7 +4748,7 @@ export default function App() {
             </div>
           )}
 
-          <nav aria-label="Nawigacja główna" className="grid grid-cols-4 py-1.5 text-[10px] font-semibold">
+          <nav aria-label="Nawigacja główna" hidden={gameLive} className="grid grid-cols-4 py-1.5 text-[10px] font-semibold">
             <button type="button" onClick={() => { setBottomTab('MAP_JOBS'); setIsQuickMenuOpen(false); }} className={`flex flex-col items-center gap-0.5 py-1 transition cursor-pointer ${bottomTab === 'MAP_JOBS' ? 'text-[#0284c7] dark:text-cyan-300 font-extrabold' : 'text-slate-500 dark:text-slate-400 hover:text-cyan-200'}`}>
               <MapIcon className="w-4 h-4" /><span>{ui.tabMap}</span>
             </button>
@@ -4761,7 +4763,7 @@ export default function App() {
             </button>
           </nav>
 
-          <footer className="px-3.5 py-1.5 border-t border-slate-100 dark:border-cyan-400/15 bg-slate-50 dark:bg-[#040a18] text-center space-y-0.5">
+          <footer hidden={gameLive} className="px-3.5 py-1.5 border-t border-slate-100 dark:border-cyan-400/15 bg-slate-50 dark:bg-[#040a18] text-center space-y-0.5">
             <div className="text-[10px] text-slate-600 dark:text-slate-400">
               MTC WORK &amp; CREW &copy; 2026
             </div>
