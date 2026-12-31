@@ -8,6 +8,7 @@ import type { AnnouncementModule, JobItem } from '../types/jobs';
 import type { GlobalCatalogEntry, WorldPillar } from '../data/globalCatalog';
 import { GALAXY_SCENE, STREET_SCENE } from '../data/sceneImages';
 import { generateScene, type SceneRequest } from '../lib/sceneGenerator';
+import { MtcNetworkPanel, MtcShopPanel } from './MtcV02Panels';
 
 /**
  * MTC Work — tryb gry live 24/7 (korekta Mikro 2026-12-31):
@@ -146,8 +147,19 @@ const SceneLamp: React.FC<{ x: string; y: string; delay: string }> = ({ x, y, de
 
 /* Realistyczna postać gracza jak w Simsach: normalne proporcje, widok od tyłu,
    chodzi po scenie (wymach nóg i rąk), kamera/teren przesuwa się razem z nią. */
-const RealCharacter: React.FC<{ walking: boolean; facing: 1 | -1; scale: number }> = ({ walking, facing, scale }) => (
-  <div aria-label="Postać gracza" style={{ width: 72, transform: `scale(${scale * facing}, ${scale})`, transformOrigin: '50% 100%' }}>
+export type CameraView = 'plecy' | 'bok' | 'gora' | 'pierwsza';
+const RealCharacter: React.FC<{ walking: boolean; facing: 1 | -1; scale: number; view?: CameraView }> = ({ walking, facing, scale, view = 'plecy' }) => (
+  view === 'gora' ? (
+    <div aria-label="Postać gracza z góry" style={{ width: 54, transform: `scale(${scale})`, transformOrigin: '50% 100%' }}>
+      <svg width="54" height="54" viewBox="0 0 54 54" role="img" style={{ filter: 'drop-shadow(0 8px 10px rgba(0,0,0,.6))' }}>
+        <ellipse cx="27" cy="30" rx="20" ry="16" fill="#155e75" stroke="#34d399" strokeWidth="2.5" />
+        <circle cx="27" cy="24" r="10" fill="#2b2118" />
+        <rect x="20" y="30" width="14" height="10" rx="4" fill="#92400e" />
+        <path d={`M27 6 L${27 + facing * 7} 16 L${27 - facing * 2} 14 Z`} fill="#fbbf24" />
+      </svg>
+    </div>
+  ) : (
+  <div aria-label="Postać gracza" style={{ width: 72, transform: view === 'bok' ? `scale(${scale * facing * 0.72}, ${scale}) skewY(-3deg)` : `scale(${scale * facing}, ${scale})`, transformOrigin: '50% 100%' }}>
     <style>{`@keyframes mtcLegSwing{0%,100%{transform:rotate(16deg)}50%{transform:rotate(-16deg)}}@keyframes mtcArmSwing{0%,100%{transform:rotate(-13deg)}50%{transform:rotate(13deg)}}@keyframes mtcBodyBob{0%,100%{transform:translateY(0)}50%{transform:translateY(-3px)}}`}</style>
     <svg width="72" height="158" viewBox="0 0 72 158" role="img"
       style={{ filter: 'drop-shadow(0 12px 14px rgba(0,0,0,.6))', animation: walking ? 'mtcBodyBob .42s ease-in-out infinite' : undefined }}>
@@ -184,6 +196,7 @@ const RealCharacter: React.FC<{ walking: boolean; facing: 1 | -1; scale: number 
       <path d="M24 16 Q22 2 36 2 Q50 2 48 16 Q48 27 42 25 Q36 29 30 25 Q24 27 24 16 Z" fill="#2b2118" />
     </svg>
   </div>
+  )
 );
 
 /* ---------------- Tryb gry / miasto cyfrowe ---------------- */
@@ -241,6 +254,8 @@ export const MtcDigitalCity: React.FC<DigitalCityProps> = ({
   const [barsVisible, setBarsVisible] = useState(true);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [selectedPerson, setSelectedPerson] = useState<string | null>(null);
+  const [cameraView, setCameraView] = useState<CameraView>('plecy'); // v02: kamery postaci
+  const [panel, setPanel] = useState<'sklep' | 'siec' | null>(null); // v02: sklep / huby+stolice
   const [friends, setFriends] = useState<string[]>([]);
   const [friendNote, setFriendNote] = useState('');
   // klikalne strefy na realistycznych ludziach sceny (grafika/kamera REAL)
@@ -248,6 +263,11 @@ export const MtcDigitalCity: React.FC<DigitalCityProps> = ({
     { name: 'MTC_Kamil', x: 17, y: 68, icon: '💬' },
     { name: 'Chen_Li', x: 74, y: 62, icon: '💬' },
     { name: 'Elena', x: 86, y: 71, icon: '📞' },
+    { name: 'Kurier_MK', x: 30, y: 56, icon: '🚲' },
+    { name: 'Obsługa_huba', x: 58, y: 52, icon: '🏭' },
+    { name: 'Pielęgniarka_MMT', x: 42, y: 74, icon: '🩺' },
+    { name: 'Producent_lokalny', x: 8, y: 54, icon: '🥖' },
+    { name: 'Ambasador_RGE', x: 92, y: 50, icon: '🌍' },
   ];
   const sceneRef = useRef<HTMLDivElement | null>(null);
   const hideTimer = useRef<number | null>(null);
@@ -618,7 +638,7 @@ export const MtcDigitalCity: React.FC<DigitalCityProps> = ({
         )}
         <div className="absolute inset-0 transition-transform duration-150 ease-linear"
           style={{
-            transform: `scale(${zoom}) translate(${tilt.x * -14 - Math.max(-110, Math.min(110, world.x * 0.7))}px, ${tilt.y * -10 - Math.max(-64, Math.min(64, world.y * 0.7))}px)`,
+            transform: `${cameraView === 'gora' ? 'perspective(700px) rotateX(48deg) ' : cameraView === 'bok' ? 'perspective(900px) rotateY(-14deg) ' : ''}scale(${zoom * (cameraView === 'pierwsza' ? 1.45 : cameraView === 'gora' ? 1.18 : 1)}) translate(${tilt.x * -14 - Math.max(-110, Math.min(110, world.x * 0.7))}px, ${tilt.y * -10 - Math.max(-64, Math.min(64, world.y * 0.7))}px)`,
             transformOrigin: '50% 78%',
             opacity: galaxy ? 0 : 1, pointerEvents: galaxy ? 'none' : 'auto',
           }}>
@@ -662,10 +682,17 @@ export const MtcDigitalCity: React.FC<DigitalCityProps> = ({
             </div>
           ))}
           {/* postać gracza jak w Simsach: realistyczna, chodzi po scenie między ludźmi */}
+          {cameraView !== 'pierwsza' ? (
           <div className="absolute z-20 transition-all duration-150 ease-linear"
             style={{ left: `${pos.x}%`, top: `${pos.y}%`, transform: 'translate(-50%,-100%)' }}>
-            <RealCharacter walking={walking} facing={facing} scale={0.62 + ((pos.y - 38) / 50) * 0.75} />
+            <RealCharacter walking={walking} facing={facing} view={cameraView} scale={(0.62 + ((pos.y - 38) / 50) * 0.75) * (cameraView === 'bok' ? 1.12 : 1)} />
           </div>
+          ) : (
+          <div aria-hidden="true" className="pointer-events-none absolute left-1/2 top-1/2 z-20 -translate-x-1/2 -translate-y-1/2 text-center">
+            <div className="text-2xl text-cyan-100" style={{ textShadow: '0 0 12px rgba(34,211,238,.9)' }}>＋</div>
+            <div className="mt-10 flex justify-between gap-16 text-3xl opacity-90"><span>🧤</span><span>🧤</span></div>
+          </div>
+          )}
           {/* życie sceny: ruchome pojazdy i migoczące latarnie */}
           <SceneVehicle top="57%" duration="11s" delay="0s" body="#1f2937" />
           <SceneVehicle top="63%" duration="14s" delay="4.5s" reverse body="#7f1d1d" />
@@ -705,9 +732,9 @@ export const MtcDigitalCity: React.FC<DigitalCityProps> = ({
             </button>
           ))}
           <div className="flex shrink-0 overflow-hidden rounded-full bg-black/25 backdrop-blur-md">
-            <button type="button" aria-label="Przybliż" onClick={() => { setZoom((z) => Math.min(1.5, +(z + 0.1).toFixed(2))); pokeBars(); }}
+            <button type="button" aria-label="Przybliż" onClick={() => { setZoom((z) => Math.min(2.4, +(z + 0.15).toFixed(2))); pokeBars(); }}
               className="cursor-pointer px-2.5 py-1 text-base font-black text-white">+</button>
-            <button type="button" aria-label="Oddal" onClick={() => { setZoom((z) => Math.max(1, +(z - 0.1).toFixed(2))); pokeBars(); }}
+            <button type="button" aria-label="Oddal" onClick={() => { setZoom((z) => Math.max(0.7, +(z - 0.15).toFixed(2))); pokeBars(); }}
               className="cursor-pointer px-2.5 py-1 text-base font-black text-white">−</button>
           </div>
         </div>
@@ -786,6 +813,13 @@ export const MtcDigitalCity: React.FC<DigitalCityProps> = ({
         </div>
       )}
 
+      {panel === 'sklep' && <MtcShopPanel onClose={() => setPanel(null)} />}
+      {panel === 'siec' && (
+        <MtcNetworkPanel onClose={() => setPanel(null)}
+          onPickPlace={(q) => { onSearchChange(q); setCardIdx(0); setPanel(null); setDrawerOpen(true); pokeBars(); }}
+          onMessage={(partner) => { setChatPartner(partner); setMessengerOpen(true); setPanel(null); pokeBars(); }} />
+      )}
+
       {/* messenger nad dolnym paskiem */}
       {messengerOpen && (
         <div className="absolute inset-x-2 bottom-24 z-50 rounded-2xl bg-black/45 p-2.5 backdrop-blur-xl" aria-label={`Czat z rozmówcą ${chatPartner || "MTC"}`}>
@@ -816,7 +850,7 @@ export const MtcDigitalCity: React.FC<DigitalCityProps> = ({
             )}
           </div>
         )}
-        <div className="flex items-center gap-1.5 rounded-full bg-black/30 p-1.5 backdrop-blur-xl">
+        <div className="flex items-center gap-1.5 overflow-x-auto rounded-full bg-black/30 p-1.5 backdrop-blur-xl">
           <MtcNavDrawer {...nav} onCategory={pickCategory} />
           <button type="button" aria-expanded={drawerOpen} onClick={() => { setDrawerOpen((v) => !v); pokeBars(); }}
             className="inline-flex cursor-pointer items-center gap-1 rounded-full bg-white/10 px-3 py-1.5 text-[11px] font-black text-white">
@@ -834,7 +868,20 @@ export const MtcDigitalCity: React.FC<DigitalCityProps> = ({
             className={`inline-flex cursor-pointer items-center gap-1 rounded-full px-3 py-1.5 text-[11px] font-black ${galaxy ? 'bg-violet-400/80 text-slate-950' : 'bg-white/10 text-white'}`}>
             <Orbit className="h-4 w-4" /> Galaktyka
           </button>
-          <button type="button" onClick={() => { setLiveMode(false); setGalaxy(false); setMessengerOpen(false); }}
+          <button type="button" aria-pressed={panel === 'sklep'} onClick={() => { setPanel(panel === 'sklep' ? null : 'sklep'); pokeBars(); }}
+            className={`shrink-0 cursor-pointer rounded-full px-3 py-1.5 text-[11px] font-black ${panel === 'sklep' ? 'bg-amber-300 text-slate-950' : 'bg-white/10 text-white'}`}>
+            🛒 Sklep
+          </button>
+          <button type="button" aria-pressed={panel === 'siec'} onClick={() => { setPanel(panel === 'siec' ? null : 'siec'); pokeBars(); }}
+            className={`shrink-0 cursor-pointer rounded-full px-3 py-1.5 text-[11px] font-black ${panel === 'siec' ? 'bg-amber-300 text-slate-950' : 'bg-white/10 text-white'}`}>
+            🏭 Huby · 192
+          </button>
+          <button type="button" aria-label={`Kamera postaci: ${cameraView}. Kliknij, aby zmienić.`}
+            onClick={() => { setCameraView((v) => v === 'plecy' ? 'bok' : v === 'bok' ? 'gora' : v === 'gora' ? 'pierwsza' : 'plecy'); pokeBars(); }}
+            className="shrink-0 cursor-pointer rounded-full bg-white/10 px-3 py-1.5 text-[11px] font-black text-white">
+            🎥 {cameraView === 'plecy' ? 'Za plecami' : cameraView === 'bok' ? 'Z boku' : cameraView === 'gora' ? 'Z góry' : 'Pierwsza osoba'}
+          </button>
+          <button type="button" onClick={() => { setLiveMode(false); setGalaxy(false); setMessengerOpen(false); setPanel(null); }}
             className="ml-auto cursor-pointer rounded-full bg-emerald-400/85 px-3 py-1.5 text-[11px] font-black text-slate-950">
             Wyjdź z gry
           </button>
