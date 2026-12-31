@@ -1,8 +1,10 @@
 import type { JobItem } from '../types/jobs';
 import pinsData from './mtcPins.json';
 
-// Ogłoszenia MTC (decyzja Mikro 2026-12-31): tylko nasze — wszystkie w Polsce
-// (50 hubów + 150 lokali) i po 3 w każdej z 192 stolic. Obce/demo wyłączone.
+// Ogłoszenia MTC (decyzja Mikro 2026-12-31): tylko nasze MTC/MMT, obce/demo
+// wyłączone. Polska: 50 hubów + 150 lokali; 192 stolice: po 3 ogłoszenia,
+// 2 ogłoszenia kurierów testowo-badawczych (MK Express + MK AI Sport)
+// i 1 pineska oferty licencji MMT na kraj.
 export const MTC_SLOGAN =
   'jak będziemy w strefie naborów pracowniczych, na pewno się odezwiemy';
 export const MICROTECHCORPO_URL = 'https://mtcorpo.github.io/Microtechcorpo/';
@@ -109,11 +111,79 @@ export const MTC_CAPITAL_LISTINGS: JobItem[] = capitalPins.flatMap((pin, i) =>
   )
 );
 
+// Wielojęzyczna informacja fal 1 (PL/EN/DE/UA/ES/ZH) dla nowych ogłoszeń.
+const RESEARCH_I18N =
+  'PL: ogłoszenie testowo-badawcze, podmiot w trakcie rozwoju, zbieramy dane ' +
+  'zainteresowanych i odezwiemy się wkrótce; tylko tam, gdzie legalne, według ' +
+  'pozwoleń danego kraju. EN: test/research listing, entity under development, ' +
+  'we collect expressions of interest and will contact you soon; only where legal, ' +
+  'subject to local permits. DE: Test-/Forschungsanzeige, Einheit im Aufbau, wir ' +
+  'sammeln Interessenbekundungen und melden uns bald; nur wo legal, nach lokalen ' +
+  'Genehmigungen. UA: тестово-дослідницьке оголошення, підрозділ у розвитку, ' +
+  'збираємо зацікавлення і скоро зв\u2019яжемося; лише там, де легально, за ' +
+  'місцевими дозволами. ES: anuncio de prueba/investigación, entidad en desarrollo, ' +
+  'recogemos interés y contactaremos pronto; solo donde sea legal, según permisos ' +
+  'locales. ZH: 测试/调研公告，实体正在发展中，我们收集意向并将尽快联系；仅在合法且取得当地许可时开展。';
+
+const COURIER_CATEGORIES: MtcCategory[] = [
+  {
+    group: 'MK Express',
+    title: 'Kurier ekspresowy MK Express (testowo-badawcze)',
+    desc: `Dostawy ekspresowe z hubów i lokali do klientów. ${RESEARCH_I18N}`,
+    tender: true,
+  },
+  {
+    group: 'MK AI Sport',
+    title: 'Kurier ekspresowy MK AI Sport (testowo-badawcze)',
+    desc: `Dostawy ekspresowe sprzętu i akcesoriów sportowych MK AI Sport. ${RESEARCH_I18N}`,
+    tender: true,
+  },
+];
+
+const MMT_LICENCE_CATEGORY: MtcCategory = {
+  group: 'MMT',
+  title: 'Licencja MMT — oferta dla podmiotu (w trakcie rozwoju)',
+  desc:
+    `Oferta licencji i praw do marki MMT dla podmiotu w danym kraju. ${LICENCE} ` +
+    `${MEDICAL} ${LEGAL} ${RESEARCH_I18N}`,
+  tender: true,
+};
+
+// Kurierzy globalnie: 192 stolice × 2 (MK Express + MK AI Sport) = 384.
+export const MTC_COURIER_LISTINGS: JobItem[] = capitalPins.flatMap((pin) =>
+  COURIER_CATEGORIES.map((cat, k) => ({
+    ...toListing(pin, cat, 10 + k),
+    id: `MTC-KUR-${pin.id}-${k}`,
+    pinBadge: `${pin.miasto} • kurier`,
+    pinColor: k === 0 ? 'amber' : 'blue',
+  }))
+);
+
+// Pineski licencji MMT: 1 na każdą ze 192 stolic/krajów = 192.
+export const MMT_LICENCE_PINS: JobItem[] = capitalPins.map((pin) => ({
+  ...toListing(pin, MMT_LICENCE_CATEGORY, 20),
+  id: `MTC-MMT-LIC-${pin.id}`,
+  pinBadge: `${pin.miasto} • licencja MMT`,
+  pinColor: 'emerald',
+}));
+
 export const MTC_LISTINGS: JobItem[] = [
   ...MTC_POLAND_LISTINGS,
   ...MTC_CAPITAL_LISTINGS,
+  ...MTC_COURIER_LISTINGS,
+  ...MMT_LICENCE_PINS,
 ];
+
+export const MTC_LISTING_COUNTS = {
+  poland: MTC_POLAND_LISTINGS.length,
+  capitals: MTC_CAPITAL_LISTINGS.length,
+  couriers: MTC_COURIER_LISTINGS.length,
+  mmtLicencePins: MMT_LICENCE_PINS.length,
+  total: MTC_LISTINGS.length,
+};
 
 export const isMtcListing = (id: string) => id.startsWith('MTC-');
 export const isTenderListing = (job: JobItem) =>
-  MTC_CATEGORIES.some((c) => c.tender && job.title.startsWith(c.title));
+  [...MTC_CATEGORIES, ...COURIER_CATEGORIES, MMT_LICENCE_CATEGORY].some(
+    (c) => c.tender && job.title.startsWith(c.title)
+  );

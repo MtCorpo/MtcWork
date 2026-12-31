@@ -431,10 +431,14 @@ export default function App() {
       const saved = localStorage.getItem(STORAGE_KEYS.JOBS);
       if (saved) {
         const parsed = JSON.parse(saved);
-        // Tylko ogłoszenia MTC — obce/demo wyłączone (2026-12-31).
+        // Tylko ogłoszenia MTC/MMT — obce/demo wyłączone (2026-12-31).
+        // Zapisane ogłoszenia łączymy z aktualnym katalogiem, żeby nowe
+        // ogłoszenia kurierów i pineski licencji MMT pojawiały się od razu.
         if (Array.isArray(parsed)) {
-          const mtc = parsed.filter((j) => j && isMtcListing(String(j.id)));
-          if (mtc.length > 0) return mtc;
+          const savedMtc = parsed.filter((j) => j && isMtcListing(String(j.id)));
+          const byId = new Map(MTC_LISTINGS.map((j) => [j.id, j]));
+          for (const j of savedMtc) if (!byId.has(j.id)) byId.set(j.id, j);
+          return [...byId.values()];
         }
       }
     } catch {
