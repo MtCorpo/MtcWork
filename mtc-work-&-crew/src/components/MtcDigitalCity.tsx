@@ -218,8 +218,10 @@ export const MtcDigitalCity: React.FC<DigitalCityProps> = ({
   const [facing, setFacing] = useState<1 | -1>(1);
   const [world, setWorld] = useState({ x: 0, y: 0 }); // przebyta droga: ulica/mapa przesuwa się z bohaterem
   const heldRef = useRef({ x: 0, y: 0 });
+  const targetRef = useRef<{ x: number; y: number } | null>(null);
   const [liveMode, setLiveMode] = useState(true); // tryb gry live 24/7
   const [messengerOpen, setMessengerOpen] = useState(false);
+  const [chatPartner, setChatPartner] = useState<string | null>(null); // jeden czat, zawsze widać z kim się pisze
   const [messages, setMessages] = useState<string[]>([]);
   const [draft, setDraft] = useState('');
   const [zoom, setZoom] = useState(1);
@@ -342,13 +344,36 @@ export const MtcDigitalCity: React.FC<DigitalCityProps> = ({
   const moveTo = (clientX: number, clientY: number) => {
     const el = sceneRef.current; if (!el) return;
     const r = el.getBoundingClientRect();
-    setFacing(clientX - r.left > (pos.x / 100) * r.width ? 1 : -1);
-    setWorld((w) => ({ x: w.x + (((clientX - r.left) / r.width) * 100 - pos.x) * 4, y: w.y + (((clientY - r.top) / r.height) * 100 - pos.y) * 3 }));
-    setPos({
+    // cel chodzenia: awatar idzie krok po kroku, nie skacze po planszy;
+    // gdy dojdzie do fragmentu sceny, ulica/obiekty przesuwają się względem niego
+    targetRef.current = {
       x: Math.max(8, Math.min(92, ((clientX - r.left) / r.width) * 100)),
       y: Math.max(38, Math.min(88, ((clientY - r.top) / r.height) * 100)),
-    });
+    };
   };
+  useEffect(() => {
+    if (!liveMode) return undefined;
+    const id = window.setInterval(() => {
+      const t = targetRef.current;
+      if (!t) return;
+      setPos((p) => {
+        const dx = t.x - p.x; const dy = t.y - p.y;
+        if (Math.hypot(dx, dy) < 1.2) { targetRef.current = null; return p; }
+        const step = 1.1;
+        const mx = Math.max(-step, Math.min(step, dx));
+        const my = Math.max(-step, Math.min(step, dy));
+        if (mx !== 0) setFacing(mx > 0 ? 1 : -1);
+        setWorld((w) => ({ x: w.x + mx * 7, y: w.y + my * 5 }));
+        setPlace((prev) => {
+          const base = prev || origin;
+          return { lat: base.lat - my * 0.00003, lng: base.lng + mx * 0.000045 };
+        });
+        return { x: Math.max(30, Math.min(70, p.x + mx * 0.45)), y: Math.max(48, Math.min(84, p.y + my * 0.45)) };
+      });
+    }, 60);
+    return () => window.clearInterval(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [liveMode, origin.lat, origin.lng]);
   const moveAvatar = (dx: number, dy: number) => {
     if (dx !== 0) setFacing(dx > 0 ? 1 : -1);
     // bohater chodzi w środkowym pasie sceny, a ulica/teren przesuwa się pod nim
@@ -491,7 +516,7 @@ export const MtcDigitalCity: React.FC<DigitalCityProps> = ({
             className="shrink-0 cursor-pointer rounded-full bg-amber-400 px-3 py-1.5 text-[11px] font-black text-slate-950">Przyjmij</button>
         )}
         {liveMode && (
-          <button type="button" onClick={() => (card.job ? onChatJob(card.job) : card.catalog && onChatCatalog(card.catalog))}
+          <button type="button" onClick={() => { setChatPartner(card.name); setMessengerOpen(true); }}>
             className="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-full bg-cyan-300 px-3 py-1.5 text-[11px] font-black text-slate-950">
             <Video className="h-3.5 w-3.5" /> Czat
           </button>
@@ -595,7 +620,7 @@ export const MtcDigitalCity: React.FC<DigitalCityProps> = ({
                 <div className="absolute bottom-full left-1/2 z-30 mb-1 w-40 -translate-x-1/2 rounded-2xl bg-black/55 p-2 backdrop-blur-xl" role="menu" aria-label={`Akcje: ${person.name}`}>
                   <div className="mb-1 text-[10px] font-black text-cyan-100">{person.name}</div>
                   <button type="button" className="mb-1 flex w-full cursor-pointer items-center gap-1.5 rounded-xl bg-cyan-300 px-2.5 py-1.5 text-[11px] font-black text-slate-950"
-                    onClick={(e) => { e.stopPropagation(); setMessengerOpen(true); setSelectedPerson(null); pokeBars(); }}>
+                    onClick={(e) => { e.stopPropagation(); setChatPartner(person.name); setMessengerOpen(true); setSelectedPerson(null); pokeBars(); }}>
                     <MessageCircle className="h-3.5 w-3.5" /> Rozmowa
                   </button>
                   <button type="button" className="flex w-full cursor-pointer items-center gap-1.5 rounded-xl bg-white/15 px-2.5 py-1.5 text-[11px] font-black text-white"
@@ -707,13 +732,13 @@ export const MtcDigitalCity: React.FC<DigitalCityProps> = ({
 
       {/* messenger nad dolnym paskiem */}
       {messengerOpen && (
-        <div className="absolute inset-x-2 bottom-24 z-50 rounded-2xl bg-black/45 p-2.5 backdrop-blur-xl" aria-label="Messenger live z translatorem">
+        <div className="absolute inset-x-2 bottom-24 z-50 rounded-2xl bg-black/45 p-2.5 backdrop-blur-xl" aria-label={`Czat z rozmówcą ${chatPartner || "MTC"}`}>
           <div className="mb-1.5 flex items-center justify-between text-[10.5px] font-black text-cyan-100">
-            <span>Messenger live · [PL ⇄ CN] translator · demo</span>
+            <span>Rozmowa: {chatPartner || 'MTC'} · [PL ⇄ CN] translator · demo</span>
             <button type="button" aria-label="Zamknij messenger" onClick={() => setMessengerOpen(false)} className="cursor-pointer text-slate-200"><X className="h-4 w-4" /></button>
           </div>
           <div className="max-h-28 space-y-1 overflow-y-auto text-[11.5px] font-semibold text-slate-100">
-            <p className="rounded-xl bg-white/10 px-2.5 py-1.5">Chen_Li: 你好！(Cześć! — przetłumaczono na PL)</p>
+            <p className="rounded-xl bg-white/10 px-2.5 py-1.5">{chatPartner || 'MTC'}: Dzień dobry! (przetłumaczono na PL)</p>
             {messages.map((m, i) => <p key={i} className="ml-auto w-fit rounded-xl bg-cyan-400/25 px-2.5 py-1.5">Ty: {m}</p>)}
           </div>
           <form className="mt-2 flex gap-1.5" onSubmit={(e) => { e.preventDefault(); if (draft.trim()) { setMessages((prev) => [...prev, draft.trim()]); setDraft(''); } }}>
@@ -748,10 +773,6 @@ export const MtcDigitalCity: React.FC<DigitalCityProps> = ({
           <button type="button" aria-pressed={galaxy} onClick={toggleGalaxy}
             className={`inline-flex cursor-pointer items-center gap-1 rounded-full px-3 py-1.5 text-[11px] font-black ${galaxy ? 'bg-violet-400/80 text-slate-950' : 'bg-white/10 text-white'}`}>
             <Orbit className="h-4 w-4" /> Galaktyka
-          </button>
-          <button type="button" onClick={() => { setMessengerOpen((v) => !v); pokeBars(); }}
-            className="inline-flex cursor-pointer items-center gap-1 rounded-full bg-white/10 px-3 py-1.5 text-[11px] font-black text-white">
-            <MessageCircle className="h-4 w-4" /> Live
           </button>
           <button type="button" onClick={() => { setLiveMode(false); setGalaxy(false); setMessengerOpen(false); }}
             className="ml-auto cursor-pointer rounded-full bg-emerald-400/85 px-3 py-1.5 text-[11px] font-black text-slate-950">

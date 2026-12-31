@@ -9,7 +9,6 @@ import {
 import type { AnnouncementModule, JobItem } from '../types/jobs';
 import type { GlobalCatalogEntry, WorldPillar } from '../data/globalCatalog';
 import pinsData from '../data/mtcPins.json';
-import { LiveTranslator } from './LiveTranslator';
 
 /**
  * Czysta mapka MTC Work: Google Maps jako silnik domyślny (klucz z konfiguracji
@@ -119,7 +118,7 @@ export const MtcCleanMap: React.FC<Props> = ({
 }) => {
   const [category, setCategory] = useState<MapCategory>('ZLECENIA');
   const [gameMode, setGameMode] = useState(false);
-  const [gamePanel, setGamePanel] = useState<'NONE' | 'NEARBY' | 'GPS' | 'CHAT'>('NONE');
+  const [gamePanel, setGamePanel] = useState<'NONE' | 'NEARBY' | 'GPS'>('NONE');
   const [selectedPin, setSelectedPin] = useState<MtcPin | null>(null);
   const [routeInfo, setRouteInfo] = useState<string | null>(null);
   const [pickMode, setPickMode] = useState<'A' | 'B' | null>(null);
@@ -209,11 +208,18 @@ export const MtcCleanMap: React.FC<Props> = ({
       marker.addTo(layer);
     }
     if (category === 'ZLECENIA') {
-      for (const job of jobs.slice(0, 200)) {
+      // klastry: jeden czytelny znacznik z liczbą na lokalizację, bez stosów tekstu
+      const clusters = new Map<string, typeof jobs>();
+      for (const job of jobs) {
         if (!Number.isFinite(job.lat) || !Number.isFinite(job.lng)) continue;
-        const marker = L.marker([job.lat, job.lng], { icon: L.divIcon({ className: 'mtc-job-pin', html: `<div style="background:rgba(2,8,23,.88);border:1.5px solid #22d3ee;border-radius:10px;padding:2px 7px;color:#e0f2fe;font-size:10px;font-weight:800;white-space:nowrap;box-shadow:0 4px 12px rgba(2,8,23,.45)">💼 ${esc(job.title.slice(0, 22))} · ${esc(job.priceLabel)}</div>`, iconSize: [10, 10], iconAnchor: [5, 5] }) });
-        marker.bindPopup(`<strong>${esc(job.title)}</strong><br/>${esc(job.city)} · ${esc(job.priceLabel)}`);
-        marker.on('click', () => onPinClick(job));
+        const key = `${job.lat.toFixed(2)},${job.lng.toFixed(2)}`;
+        clusters.set(key, [...(clusters.get(key) || []), job]);
+      }
+      for (const group of clusters.values()) {
+        const first = group[0];
+        const marker = L.marker([first.lat, first.lng], { icon: L.divIcon({ className: 'mtc-job-pin', html: `<div style="display:flex;align-items:center;gap:3px;background:rgba(2,8,23,.9);border:1.5px solid #22d3ee;border-radius:9999px;padding:2px 7px;color:#e0f2fe;font-size:10px;font-weight:900;white-space:nowrap;box-shadow:0 4px 12px rgba(2,8,23,.5)">💼${group.length > 1 ? ` ${group.length}` : ''}</div>`, iconSize: [34, 20], iconAnchor: [17, 10] }) });
+        marker.bindPopup(`<strong>${esc(first.city)} — ${group.length} ogłoszeń MTC</strong><br/>` + group.slice(0, 5).map((j) => `${esc(j.title)} · ${esc(j.priceLabel)}`).join('<br/>'));
+        marker.on('click', () => onPinClick(first));
         marker.addTo(layer);
       }
     }
@@ -333,11 +339,11 @@ export const MtcCleanMap: React.FC<Props> = ({
             <button type="button" disabled={!GOOGLE_MAPS_API_KEY} onClick={() => { setEngine('GOOGLE'); setGoogleFailed(false); }}
               aria-pressed={effectiveEngine === 'GOOGLE'}
               className={`rounded-full px-2.5 py-1 text-[10px] font-black ${effectiveEngine === 'GOOGLE' ? 'bg-cyan-300 text-slate-950' : 'border border-white/20 text-cyan-100'} disabled:cursor-not-allowed disabled:opacity-40`}>
-              Google Maps{GOOGLE_MAPS_API_KEY ? '' : ' (brak klucza)'}
+              Google Maps
             </button>
             <button type="button" onClick={() => setEngine('LEAFLET')} aria-pressed={effectiveEngine === 'LEAFLET'}
               className={`rounded-full px-2.5 py-1 text-[10px] font-black ${effectiveEngine === 'LEAFLET' ? 'bg-cyan-300 text-slate-950' : 'border border-white/20 text-cyan-100'}`}>
-              Leaflet awaryjna
+              Mapa cyfrowa
             </button>
             <button type="button" onClick={() => setHeaderOpen((v) => !v)} aria-expanded={headerOpen}
               className="ml-auto inline-flex items-center gap-1 rounded-full border border-white/20 px-2.5 py-1 text-[10px] font-black text-cyan-100">
@@ -345,11 +351,6 @@ export const MtcCleanMap: React.FC<Props> = ({
               {headerOpen ? 'Zwiń funkcje' : 'Rozwiń funkcje'}
             </button>
           </div>
-          {effectiveEngine === 'LEAFLET' && (
-            <p className="rounded-xl border border-amber-300/40 bg-amber-300/10 px-3 py-2 text-[11px] font-bold text-amber-200" role="status">
-              Tryb awaryjny Leaflet/OpenStreetMap — dodaj klucz Google (VITE_GOOGLE_MAPS_API_KEY), aby włączyć domyślną mapę Google.
-            </p>
-          )}
           {headerOpen && (<>
           {/* Kategorie NAD mapką */}
           <div className="grid grid-cols-4 gap-1.5" role="tablist" aria-label="Kategorie nad mapką">
@@ -365,6 +366,11 @@ export const MtcCleanMap: React.FC<Props> = ({
               </button>
             ))}
           </div>
+          {effectiveEngine === 'LEAFLET' && (
+            <p className="px-1 text-[10px] font-semibold text-slate-500 dark:text-slate-400">
+              Mapa cyfrowa OpenStreetMap. Domyślna mapa Google włączy się po dodaniu klucza w ustawieniach wdrożenia.
+            </p>
+          )}
           <p className="px-1 text-[10px] font-semibold text-slate-500 dark:text-slate-400">
             Na globie tylko 192 znaczniki stolic — oferty pracy w trakcie rozwoju, znacznik GPS: 📞 „jak będziemy w strefie naborów pracowniczych, na pewno się odezwiemy”.
             Praca lokalna na zlecenie: krótkie zlecenia jednodniowe, np. montaż półki, pomoc na jeden dzień.
@@ -439,7 +445,7 @@ export const MtcCleanMap: React.FC<Props> = ({
                   ))}
                   {category === 'ZLECENIA' && jobs.slice(0, 200).filter((j) => Number.isFinite(j.lat) && Number.isFinite(j.lng)).map((job) => (
                     <AdvancedMarker key={job.id} position={{ lat: job.lat, lng: job.lng }} title={job.title} onClick={() => onPinClick(job)}>
-                      <div style={{ background: 'rgba(2,8,23,.88)', border: '1.5px solid #22d3ee', borderRadius: 10, padding: '2px 7px', color: '#e0f2fe', fontSize: 10, fontWeight: 800, whiteSpace: 'nowrap' }}>💼 {job.title.slice(0, 22)} · {job.priceLabel}</div>
+                      <div style={{ width: 22, height: 22, borderRadius: 9999, background: 'rgba(2,8,23,.9)', border: '1.5px solid #22d3ee', color: '#e0f2fe', fontSize: 10, display: 'flex', alignItems: 'center', justifyContent: 'center', boxShadow: '0 4px 12px rgba(2,8,23,.5)' }}>💼</div>
                     </AdvancedMarker>
                   ))}
                   {visibleCatalog.map((item) => (
@@ -464,7 +470,10 @@ export const MtcCleanMap: React.FC<Props> = ({
               </APIProvider>
             </div>
           ) : (
-            <div ref={mapElRef} className={`w-full ${gameMode ? 'h-[62dvh]' : 'h-[52dvh] min-h-[340px]'}`} aria-label="Czysta mapka OpenStreetMap z pineskami ogłoszeń i awatarem" />
+            <div className={`relative w-full ${gameMode ? 'h-[62dvh]' : 'h-[52dvh] min-h-[340px]'}`}>
+              <style>{`.mtc-dark-tiles .leaflet-tile-pane{filter:invert(92%) hue-rotate(185deg) saturate(.55) brightness(.92) contrast(.92)}.mtc-dark-tiles{background:#04101f}.mtc-dark-tiles .leaflet-control-attribution{background:rgba(4,16,31,.75)!important;color:#a5f3fc!important;font-size:9px}.mtc-dark-tiles .leaflet-control-attribution a{color:#67e8f9!important}`}</style>
+              <div ref={mapElRef} className="mtc-dark-tiles h-full w-full" aria-label="Mapa cyfrowa OpenStreetMap z pineskami ogłoszeń" />
+            </div>
           )}
           {gameMode && (
             <div className="pointer-events-none absolute left-2 top-2 z-[500] flex items-center gap-2 rounded-full border border-cyan-300/40 bg-slate-950/85 py-1 pl-1 pr-3 text-[10px] font-black text-cyan-100">
@@ -526,7 +535,7 @@ export const MtcCleanMap: React.FC<Props> = ({
       {/* Pasek menu gry */}
       {gameMode && (
         <div className="space-y-2">
-          <nav aria-label="Pasek menu gry" className="grid grid-cols-4 gap-1.5 rounded-2xl border border-cyan-300/30 bg-slate-950 p-1.5 text-white shadow-[0_12px_34px_rgba(2,8,23,0.45)]">
+          <nav aria-label="Pasek menu gry" className="grid grid-cols-3 gap-1.5 rounded-2xl border border-cyan-300/30 bg-slate-950 p-1.5 text-white shadow-[0_12px_34px_rgba(2,8,23,0.45)]">
             <button type="button" onClick={() => { setGameMode(false); setGamePanel('NONE'); }}
               className="flex flex-col items-center gap-1 rounded-xl bg-rose-500/15 border border-rose-400/40 px-1 py-2 text-[10px] font-black text-rose-200">
               <X className="h-4 w-4" />Wyjdź z gry
@@ -538,10 +547,6 @@ export const MtcCleanMap: React.FC<Props> = ({
             <button type="button" onClick={() => setGamePanel(gamePanel === 'GPS' ? 'NONE' : 'GPS')}
               className={`flex flex-col items-center gap-1 rounded-xl border px-1 py-2 text-[10px] font-black ${gamePanel === 'GPS' ? 'border-cyan-300 bg-cyan-300 text-slate-950' : 'border-white/15 text-cyan-100'}`}>
               <Navigation className="h-4 w-4" />GPS A→B
-            </button>
-            <button type="button" onClick={() => setGamePanel(gamePanel === 'CHAT' ? 'NONE' : 'CHAT')}
-              className={`flex flex-col items-center gap-1 rounded-xl border px-1 py-2 text-[10px] font-black ${gamePanel === 'CHAT' ? 'border-cyan-300 bg-cyan-300 text-slate-950' : 'border-white/15 text-cyan-100'}`}>
-              <Users className="h-4 w-4" />Czat live
             </button>
           </nav>
 
@@ -592,7 +597,6 @@ export const MtcCleanMap: React.FC<Props> = ({
             </div>
           )}
 
-          {gamePanel === 'CHAT' && <LiveTranslator compact />}
         </div>
       )}
     </section>
