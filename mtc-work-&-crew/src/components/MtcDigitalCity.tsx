@@ -101,8 +101,8 @@ export const MtcNavDrawer: React.FC<NavDrawerProps> = ({
 
 /* ---------------- Awatar 3D CG (jeden, duży) ---------------- */
 
-const BigAvatar: React.FC<{ walking: boolean }> = ({ walking }) => (
-  <div style={{ width: 118, textAlign: 'center', pointerEvents: 'none' }} aria-label="Twój awatar MTC">
+const BigAvatar: React.FC<{ walking: boolean; scale?: number }> = ({ walking, scale = 1 }) => (
+  <div style={{ width: 118, textAlign: 'center', pointerEvents: 'none', transform: `scale(${scale})`, transformOrigin: '50% 100%' }} aria-label="Bohater Mikro — awatar od tyłu">
     <style>{`@keyframes mtcCityWalk{0%,100%{transform:rotate(18deg)}50%{transform:rotate(-18deg)}}@keyframes mtcCityBob{0%,100%{transform:translateY(0)}50%{transform:translateY(-5px)}}@keyframes mtcCityPulse{0%{transform:scale(.75);opacity:.9}100%{transform:scale(1.6);opacity:0}}@keyframes mtcTwinkle{0%,100%{opacity:.25}50%{opacity:1}}`}</style>
     <svg width="118" height="132" viewBox="0 0 100 112" role="img"
       style={{ filter: 'drop-shadow(0 10px 12px rgba(2,8,23,.55))', animation: walking ? 'mtcCityBob .45s ease-in-out infinite' : undefined }}>
@@ -121,11 +121,25 @@ const BigAvatar: React.FC<{ walking: boolean }> = ({ walking }) => (
       {/* widok od tyłu: plecak, tył głowy, bez twarzy */}
       <rect x="38" y="38" width="24" height="30" rx="8" fill="#d97706" stroke="#fbbf24" strokeWidth="2" />
       <rect x="43" y="45" width="14" height="12" rx="4" fill="#92400e" />
-      <circle cx="50" cy="56" r="4" fill="#facc15" />
+      <text x="50" y="60" textAnchor="middle" fontSize="11" fill="#facc15">♛</text>
       <circle cx="50" cy="24" r="16" fill="#f6cfa5" />
       <path d="M34 26 Q32 6 50 6 Q68 6 66 26 Q66 38 58 36 Q50 40 42 36 Q34 38 34 26 Z" fill="#1f2937" />
     </svg>
   </div>
+);
+
+/* Nowy awatar osoby: widok od tyłu/boku, rozmiar wg perspektywy */
+const PersonAvatar: React.FC<{ shirt: string; scale: number }> = ({ shirt, scale }) => (
+  <svg width="52" height="74" viewBox="0 0 52 74" role="img" className="mx-auto block"
+    style={{ transform: `scale(${scale})`, transformOrigin: '50% 100%', animation: 'mtcCityBob .55s ease-in-out infinite', filter: 'drop-shadow(0 6px 8px rgba(2,8,23,.5))' }}>
+    <ellipse cx="26" cy="70" rx="16" ry="4" fill="none" stroke="#22d3ee" strokeWidth="2" />
+    <path d="M26 42 L19 68 M26 42 L33 68" stroke="#1e293b" strokeWidth="7" strokeLinecap="round" />
+    <path d="M17 20 Q26 15 35 20 L33 44 Q26 47 19 44 Z" fill={shirt} stroke="rgba(255,255,255,.35)" strokeWidth="1.5" />
+    <rect x="20" y="22" width="12" height="15" rx="4" fill="rgba(0,0,0,.35)" />
+    <path d="M18 24 L11 40 M34 24 L41 40" stroke="#f2c79b" strokeWidth="6" strokeLinecap="round" />
+    <circle cx="26" cy="11" r="8" fill="#f2c79b" />
+    <path d="M18 12 Q17 2 26 2 Q35 2 34 12 Q34 19 30 17 Q26 20 22 17 Q18 19 18 12 Z" fill="#111827" />
+  </svg>
 );
 
 /* ---------------- Tryb gry / miasto cyfrowe ---------------- */
@@ -165,6 +179,9 @@ export const MtcDigitalCity: React.FC<DigitalCityProps> = ({
   const [zoom, setZoom] = useState(1);
   const [region, setRegion] = useState('SWIAT');
   const [galaxy, setGalaxy] = useState(false);
+  const [camera360, setCamera360] = useState(true);
+  const [place, setPlace] = useState<{ lat: number; lng: number } | null>(null);
+  const [heading, setHeading] = useState(0);
   const [tilt, setTilt] = useState({ x: 0, y: 0 });
   const [spread, setSpread] = useState(0);
   const [motionNote, setMotionNote] = useState('');
@@ -182,6 +199,9 @@ export const MtcDigitalCity: React.FC<DigitalCityProps> = ({
   const hideTimer = useRef<number | null>(null);
   const dragRef = useRef<{ x: number; y: number } | null>(null);
   const origin = userLocation || { lat: 50.2912, lng: 19.563 }; // Olkusz (demo)
+  const here = place || origin;
+  const streetViewUrl = `https://www.google.com/maps?q=&layer=c&cbll=${here.lat.toFixed(6)},${here.lng.toFixed(6)}&cbp=11,${heading},0,0,0&output=svembed`;
+  const minimapUrl = `https://www.google.com/maps?q=${encodeURIComponent(searchQuery.trim() || `${here.lat.toFixed(6)},${here.lng.toFixed(6)}`)}&z=16&output=embed`;
 
   useEffect(() => { onLiveModeChange?.(liveMode); }, [liveMode, onLiveModeChange]);
   useEffect(() => {
@@ -292,14 +312,24 @@ export const MtcDigitalCity: React.FC<DigitalCityProps> = ({
       y: Math.max(38, Math.min(88, ((clientY - r.top) / r.height) * 100)),
     });
   };
+  const moveAvatar = (dx: number, dy: number) => {
+    setPos((p) => ({ x: Math.max(8, Math.min(92, p.x + dx)), y: Math.max(38, Math.min(88, p.y + dy)) }));
+    // ruch bohatera przesuwa kamerę 360 po ulicach jak w rzeczywistości
+    setPlace((prev) => {
+      const base = prev || origin;
+      return { lat: base.lat - dy * 0.00004, lng: base.lng + dx * 0.00006 };
+    });
+    if (dx !== 0) setHeading((h) => (h + dx * 6 + 360) % 360);
+    pokeBars();
+  };
   const onKey = (e: React.KeyboardEvent) => {
     if (!liveMode) return;
     const step = 4; const k = e.key.toLowerCase();
     if (['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(k)) e.preventDefault();
-    setPos((p) => ({
-      x: Math.max(8, Math.min(92, p.x + (k === 'a' || k === 'arrowleft' ? -step : k === 'd' || k === 'arrowright' ? step : 0))),
-      y: Math.max(38, Math.min(88, p.y + (k === 'w' || k === 'arrowup' ? -step : k === 's' || k === 'arrowdown' ? step : 0))),
-    }));
+    moveAvatar(
+      k === 'a' || k === 'arrowleft' ? -step : k === 'd' || k === 'arrowright' ? step : 0,
+      k === 'w' || k === 'arrowup' ? -step : k === 's' || k === 'arrowdown' ? step : 0,
+    );
   };
   /* fallback dotykowy galaktyki: przeciąganie rozkłada kosmos */
   const onPointerDown = (e: React.PointerEvent) => { dragRef.current = { x: e.clientX, y: e.clientY }; };
@@ -459,12 +489,18 @@ export const MtcDigitalCity: React.FC<DigitalCityProps> = ({
         className="absolute inset-0 overflow-hidden outline-none"
         style={{ background: galaxy ? '#01030d' : 'linear-gradient(180deg,#0b1e3a 0%,#12294d 34%,#1a3358 52%,#0a1c33 100%)' }}>
         {/* Sceny 1:1 z grafik Mikro: ulica Olkusz Rynek / globus w galaktyce */}
+        {camera360 && !galaxy ? (
+          <iframe key={`${here.lat.toFixed(4)}-${here.lng.toFixed(4)}`} title="Google Street View 360 — kamera live miasta"
+            src={streetViewUrl} className="absolute inset-0 h-full w-full border-0" loading="lazy"
+            referrerPolicy="no-referrer-when-downgrade" allowFullScreen />
+        ) : (
         <img src={galaxy ? GALAXY_SCENE : STREET_SCENE} alt="" aria-hidden="true" draggable={false}
           className="absolute inset-0 h-full w-full object-cover"
           style={{
             transform: `scale(${1.06 + spread * 0.22}) translate(${tilt.x * -16}px, ${tilt.y * -12}px)`,
             transition: 'transform .25s ease-out',
           }} />
+        )}
         {galaxy && (
           <div className="pointer-events-none absolute inset-x-0 top-[13%] z-30 text-center">
             <div className="text-[10px] font-black uppercase tracking-[0.35em] text-cyan-100/90" style={{ textShadow: '0 0 18px rgba(103,232,249,.9)' }}>
@@ -503,13 +539,7 @@ export const MtcDigitalCity: React.FC<DigitalCityProps> = ({
                 <span className="mb-0.5 inline-flex items-center gap-1 rounded-full bg-black/35 px-2 py-0.5 text-[9.5px] font-black text-slate-100 backdrop-blur-sm">
                   {person.name} <span aria-hidden="true">{person.icon}</span>{friends.includes(person.name) ? ' ✓' : ''}
                 </span>
-                <svg width="44" height="62" viewBox="0 0 44 62" role="img" aria-label={`Demo osoba ${person.name}`} className="mx-auto block" style={{ animation: 'mtcCityBob .5s ease-in-out infinite' }}>
-                  <ellipse cx="22" cy="58" rx="14" ry="3.5" fill="none" stroke="#22d3ee" strokeWidth="2" />
-                  <path d="M22 34 L16 56 M22 34 L28 56" stroke="#1e293b" strokeWidth="6" strokeLinecap="round" />
-                  <path d="M14 16 Q22 12 30 16 L28 36 Q22 39 16 36 Z" fill={person.shirt} />
-                  <circle cx="22" cy="9" r="6.5" fill="#f2c79b" />
-                  <path d="M15.5 8 Q22 1 28.5 8 L28.5 5 Q22 0 15.5 5 Z" fill="#1f2937" />
-                </svg>
+                <PersonAvatar shirt={person.shirt} scale={0.55 + ((person.y - 38) / 50) * 0.7} />
               </button>
               {selectedPerson === person.name && (
                 <div className="absolute bottom-full left-1/2 z-30 mb-1 w-40 -translate-x-1/2 rounded-2xl bg-black/55 p-2 backdrop-blur-xl" role="menu" aria-label={`Akcje: ${person.name}`}>
@@ -538,7 +568,7 @@ export const MtcDigitalCity: React.FC<DigitalCityProps> = ({
           </div>
           <div className="absolute z-20 transition-all duration-700 ease-out"
             style={{ left: `${pos.x}%`, top: `${pos.y}%`, transform: 'translate(-50%,-100%)' }}>
-            <BigAvatar walking={walking} />
+            <BigAvatar walking={walking} scale={0.55 + ((pos.y - 38) / 50) * 0.8} />
           </div>
         </div>
 
@@ -602,6 +632,30 @@ export const MtcDigitalCity: React.FC<DigitalCityProps> = ({
         </button>
       </div>
 
+      {/* minimapka u góry: pozycja w realnym świecie */}
+      {!galaxy && (
+        <div className={`absolute right-2 top-[132px] z-40 h-[86px] w-[118px] overflow-hidden rounded-2xl ${glass} ${barAnim} ${barsVisible ? 'opacity-100' : 'pointer-events-none opacity-0'}`}
+          aria-label="Minimapka — Twoja pozycja w realnym świecie">
+          <iframe key={minimapUrl} title="Minimapka Google" src={minimapUrl}
+            className="pointer-events-none h-full w-full border-0" loading="lazy" referrerPolicy="no-referrer-when-downgrade" />
+          <span className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 text-[15px]" aria-hidden="true">📍</span>
+          <span className="absolute bottom-1 left-1 rounded-full bg-black/55 px-1.5 py-0.5 text-[8.5px] font-black text-cyan-100">
+            {searchQuery.trim() || (card ? card.city : 'Olkusz')}
+          </span>
+        </div>
+      )}
+      {/* joystick ruchu bohatera po ulicy 360 */}
+      {!galaxy && (
+        <div className={`absolute bottom-24 left-2 z-40 grid grid-cols-3 gap-1 ${barAnim} ${barsVisible ? 'opacity-100' : 'pointer-events-none opacity-0'}`} aria-label="Ruch awatara">
+          <span />
+          <button type="button" aria-label="Idź w przód" onClick={() => moveAvatar(0, -4)} className="cursor-pointer rounded-full bg-black/40 px-2.5 py-1.5 text-white backdrop-blur-md">↑</button>
+          <span />
+          <button type="button" aria-label="Idź w lewo" onClick={() => moveAvatar(-4, 0)} className="cursor-pointer rounded-full bg-black/40 px-2.5 py-1.5 text-white backdrop-blur-md">←</button>
+          <button type="button" aria-label="Idź w tył" onClick={() => moveAvatar(0, 4)} className="cursor-pointer rounded-full bg-black/40 px-2.5 py-1.5 text-white backdrop-blur-md">↓</button>
+          <button type="button" aria-label="Idź w prawo" onClick={() => moveAvatar(4, 0)} className="cursor-pointer rounded-full bg-black/40 px-2.5 py-1.5 text-white backdrop-blur-md">→</button>
+        </div>
+      )}
+
       {/* messenger nad dolnym paskiem */}
       {messengerOpen && (
         <div className="absolute inset-x-2 bottom-24 z-50 rounded-2xl bg-black/45 p-2.5 backdrop-blur-xl" aria-label="Messenger live z translatorem">
@@ -637,6 +691,10 @@ export const MtcDigitalCity: React.FC<DigitalCityProps> = ({
           <button type="button" aria-expanded={drawerOpen} onClick={() => { setDrawerOpen((v) => !v); pokeBars(); }}
             className="inline-flex cursor-pointer items-center gap-1 rounded-full bg-white/10 px-3 py-1.5 text-[11px] font-black text-white">
             {drawerOpen ? <ChevronDown className="h-4 w-4" /> : <ChevronUp className="h-4 w-4" />} Oferty
+          </button>
+          <button type="button" aria-pressed={camera360} onClick={() => { setCamera360((v) => !v); setGalaxy(false); pokeBars(); }}
+            className={`inline-flex cursor-pointer items-center gap-1 rounded-full px-3 py-1.5 text-[11px] font-black ${camera360 && !galaxy ? 'bg-cyan-300 text-slate-950' : 'bg-white/10 text-white'}`}>
+            <Camera className="h-4 w-4" /> Kamera 360
           </button>
           <button type="button" aria-pressed={galaxy} onClick={toggleGalaxy}
             className={`inline-flex cursor-pointer items-center gap-1 rounded-full px-3 py-1.5 text-[11px] font-black ${galaxy ? 'bg-violet-400/80 text-slate-950' : 'bg-white/10 text-white'}`}>
