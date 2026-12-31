@@ -16,7 +16,8 @@ import { GALAXY_SCENE, STREET_SCENE } from '../data/sceneImages';
  * - mapa/globus na cały ekran smartfona, bez ram, pełna przezroczystość UI;
  * - galaktyka: nakładka kosmosu (gwiazdy/mgławice) rozkładana ruchem
  *   smartfona (DeviceOrientation, zgoda systemu) + fallback dotykowy;
- * - awatar, demo osoby i messenger działają tylko w trybie gry live;
+ * - scena REAL: bez kreskówkowych awatarów, realistyczni ludzie sceny,
+ *   ruchome pojazdy i życie gry; messenger tylko w trybie gry live;
  *   poza trybem gry normalny interfejs bez dublujących się awatarów.
  */
 
@@ -99,47 +100,46 @@ export const MtcNavDrawer: React.FC<NavDrawerProps> = ({
   );
 };
 
-/* ---------------- Awatar 3D CG (jeden, duży) ---------------- */
+/* ---------------- Scena REAL: życie gry bez kreskówkowych awatarów ----------------
+   Niebieskie (kreskówkowe postacie nakładki) znikają, zieloni (realistyczni
+   ludzie z grafiki / kamery 360) żyją: klikalne strefy na ludziach sceny,
+   ruchome pojazdy, migoczące latarnie, pulsujące światła pinów. */
 
-const BigAvatar: React.FC<{ walking: boolean; scale?: number }> = ({ walking, scale = 1 }) => (
-  <div style={{ width: 118, textAlign: 'center', pointerEvents: 'none', transform: `scale(${scale})`, transformOrigin: '50% 100%' }} aria-label="Bohater Mikro — awatar od tyłu">
-    <style>{`@keyframes mtcCityWalk{0%,100%{transform:rotate(18deg)}50%{transform:rotate(-18deg)}}@keyframes mtcCityBob{0%,100%{transform:translateY(0)}50%{transform:translateY(-5px)}}@keyframes mtcCityPulse{0%{transform:scale(.75);opacity:.9}100%{transform:scale(1.6);opacity:0}}@keyframes mtcTwinkle{0%,100%{opacity:.25}50%{opacity:1}}`}</style>
-    <svg width="118" height="132" viewBox="0 0 100 112" role="img"
-      style={{ filter: 'drop-shadow(0 10px 12px rgba(2,8,23,.55))', animation: walking ? 'mtcCityBob .45s ease-in-out infinite' : undefined }}>
-      <ellipse cx="50" cy="104" rx="26" ry="6" fill="rgba(2,8,23,.5)" />
-      <ellipse cx="50" cy="104" rx="21" ry="5" fill="none" stroke="#34d399" strokeWidth="3"
-        style={{ transformOrigin: '50px 104px', animation: 'mtcCityPulse 1.6s ease-out infinite' }} />
-      <g style={{ transformOrigin: '50px 72px', animation: walking ? 'mtcCityWalk .45s ease-in-out infinite' : undefined }}>
-        <path d="M50 72 L39 100" stroke="#1e3a5f" strokeWidth="10" strokeLinecap="round" />
-      </g>
-      <g style={{ transformOrigin: '50px 72px', animation: walking ? 'mtcCityWalk .45s ease-in-out infinite reverse' : undefined }}>
-        <path d="M50 72 L61 100" stroke="#274b73" strokeWidth="10" strokeLinecap="round" />
-      </g>
-      <path d="M33 40 Q50 31 67 40 L64 74 Q50 80 36 74 Z" fill="#0e7490" stroke="#67e8f9" strokeWidth="2" />
-      <path d="M36 46 L24 66" stroke="#f6cfa5" strokeWidth="9" strokeLinecap="round" />
-      <path d="M64 46 L76 66" stroke="#f6cfa5" strokeWidth="9" strokeLinecap="round" />
-      {/* widok od tyłu: plecak, tył głowy, bez twarzy */}
-      <rect x="38" y="38" width="24" height="30" rx="8" fill="#d97706" stroke="#fbbf24" strokeWidth="2" />
-      <rect x="43" y="45" width="14" height="12" rx="4" fill="#92400e" />
-      <text x="50" y="60" textAnchor="middle" fontSize="11" fill="#facc15">♛</text>
-      <circle cx="50" cy="24" r="16" fill="#f6cfa5" />
-      <path d="M34 26 Q32 6 50 6 Q68 6 66 26 Q66 38 58 36 Q50 40 42 36 Q34 38 34 26 Z" fill="#1f2937" />
+const SceneLifeStyle: React.FC = () => (
+  <style>{`
+    @keyframes mtcDriveRight{0%{left:-18%;transform:translateY(0) scale(.55);opacity:0}8%{opacity:1}55%{transform:translateY(2.2vh) scale(.9)}92%{opacity:1}100%{left:104%;transform:translateY(3.4vh) scale(1.25);opacity:0}}
+    @keyframes mtcDriveLeft{0%{left:104%;transform:translateY(0) scale(1.15);opacity:0}8%{opacity:1}55%{transform:translateY(-1.6vh) scale(.8)}92%{opacity:1}100%{left:-18%;transform:translateY(-2.6vh) scale(.5);opacity:0}}
+    @keyframes mtcLampFlicker{0%,100%{opacity:.55;transform:scale(1)}42%{opacity:1;transform:scale(1.35)}58%{opacity:.35;transform:scale(.9)}74%{opacity:.95;transform:scale(1.2)}}
+    @keyframes mtcPinPulse{0%{transform:scale(.7);opacity:.95}100%{transform:scale(2.1);opacity:0}}
+    @keyframes mtcPersonGlow{0%,100%{box-shadow:0 0 0 0 rgba(52,211,153,.0),0 0 18px 2px rgba(52,211,153,.25)}50%{box-shadow:0 0 0 3px rgba(52,211,153,.25),0 0 30px 6px rgba(52,211,153,.45)}}
+    @keyframes mtcHeadlight{0%,100%{opacity:.75}50%{opacity:1}}
+  `}</style>
+);
+
+/* Ruchomy pojazd sceny: sylwetka auta ze światłami, jedzie ulicą w perspektywie */
+const SceneVehicle: React.FC<{ top: string; duration: string; delay: string; reverse?: boolean; body: string }> = ({ top, duration, delay, reverse, body }) => (
+  <div aria-hidden="true" className="pointer-events-none absolute z-[15] w-[21%] max-w-[150px]"
+    style={{ top, left: reverse ? '104%' : '-18%', animation: `${reverse ? 'mtcDriveLeft' : 'mtcDriveRight'} ${duration} linear ${delay} infinite` }}>
+    <svg viewBox="0 0 160 62" className="w-full" style={{ transform: reverse ? 'scaleX(-1)' : undefined, filter: 'drop-shadow(0 8px 10px rgba(0,0,0,.65))' }}>
+      <path d="M8 44 Q10 32 30 29 L48 15 Q54 10 66 10 L98 10 Q110 10 120 20 L138 29 Q152 32 153 42 L152 48 Q151 52 144 52 L136 52 A13 13 0 0 0 110 52 L52 52 A13 13 0 0 0 26 52 L14 52 Q7 52 8 44 Z" fill={body} stroke="rgba(255,255,255,.28)" strokeWidth="1.5" />
+      <path d="M52 27 L64 15 L80 15 L80 27 Z M86 15 L100 15 L114 27 L86 27 Z" fill="#bfe9ff" opacity="0.85" />
+      <circle cx="39" cy="52" r="10" fill="#0b1220" stroke="#94a3b8" strokeWidth="2.5" />
+      <circle cx="123" cy="52" r="10" fill="#0b1220" stroke="#94a3b8" strokeWidth="2.5" />
+      <ellipse cx="150" cy="40" rx="5" ry="3.4" fill="#fef9c3" style={{ animation: 'mtcHeadlight 1.1s ease-in-out infinite' }} />
+      <path d="M152 40 L160 34 L160 47 Z" fill="rgba(254,249,195,.4)" />
+      <ellipse cx="11" cy="40" rx="4" ry="3" fill="#f87171" />
     </svg>
   </div>
 );
 
-/* Nowy awatar osoby: widok od tyłu/boku, rozmiar wg perspektywy */
-const PersonAvatar: React.FC<{ shirt: string; scale: number }> = ({ shirt, scale }) => (
-  <svg width="52" height="74" viewBox="0 0 52 74" role="img" className="mx-auto block"
-    style={{ transform: `scale(${scale})`, transformOrigin: '50% 100%', animation: 'mtcCityBob .55s ease-in-out infinite', filter: 'drop-shadow(0 6px 8px rgba(2,8,23,.5))' }}>
-    <ellipse cx="26" cy="70" rx="16" ry="4" fill="none" stroke="#22d3ee" strokeWidth="2" />
-    <path d="M26 42 L19 68 M26 42 L33 68" stroke="#1e293b" strokeWidth="7" strokeLinecap="round" />
-    <path d="M17 20 Q26 15 35 20 L33 44 Q26 47 19 44 Z" fill={shirt} stroke="rgba(255,255,255,.35)" strokeWidth="1.5" />
-    <rect x="20" y="22" width="12" height="15" rx="4" fill="rgba(0,0,0,.35)" />
-    <path d="M18 24 L11 40 M34 24 L41 40" stroke="#f2c79b" strokeWidth="6" strokeLinecap="round" />
-    <circle cx="26" cy="11" r="8" fill="#f2c79b" />
-    <path d="M18 12 Q17 2 26 2 Q35 2 34 12 Q34 19 30 17 Q26 20 22 17 Q18 19 18 12 Z" fill="#111827" />
-  </svg>
+/* Migocząca latarnia sceny */
+const SceneLamp: React.FC<{ x: string; y: string; delay: string }> = ({ x, y, delay }) => (
+  <span aria-hidden="true" className="pointer-events-none absolute z-[14] h-7 w-7 -translate-x-1/2 -translate-y-1/2 rounded-full"
+    style={{
+      left: x, top: y,
+      background: 'radial-gradient(circle,rgba(254,240,180,.95) 0%,rgba(251,191,36,.45) 38%,transparent 72%)',
+      animation: `mtcLampFlicker 2.8s ease-in-out ${delay} infinite`,
+    }} />
 );
 
 /* ---------------- Tryb gry / miasto cyfrowe ---------------- */
@@ -171,7 +171,6 @@ export const MtcDigitalCity: React.FC<DigitalCityProps> = ({
   const [radiusKm, setRadiusKm] = useState(10);
   const [cardIdx, setCardIdx] = useState(0);
   const [pos, setPos] = useState({ x: 50, y: 68 });
-  const [walking, setWalking] = useState(false);
   const [liveMode, setLiveMode] = useState(true); // tryb gry live 24/7
   const [messengerOpen, setMessengerOpen] = useState(false);
   const [messages, setMessages] = useState<string[]>([]);
@@ -190,11 +189,12 @@ export const MtcDigitalCity: React.FC<DigitalCityProps> = ({
   const [selectedPerson, setSelectedPerson] = useState<string | null>(null);
   const [friends, setFriends] = useState<string[]>([]);
   const [friendNote, setFriendNote] = useState('');
-  const [peoplePos, setPeoplePos] = useState([
-    { name: 'MTC_Kamil', x: 30, y: 66, shirt: '#334155', icon: '💬', vx: 0.22 },
-    { name: 'Chen_Li', x: 64, y: 60, shirt: '#9a3412', icon: '💬', vx: -0.18 },
-    { name: 'Elena', x: 76, y: 70, shirt: '#7e22ce', icon: '📞', vx: 0.15 },
-  ]);
+  // klikalne strefy na realistycznych ludziach sceny (grafika/kamera REAL)
+  const peoplePos = [
+    { name: 'MTC_Kamil', x: 17, y: 68, icon: '💬' },
+    { name: 'Chen_Li', x: 74, y: 62, icon: '💬' },
+    { name: 'Elena', x: 86, y: 71, icon: '📞' },
+  ];
   const sceneRef = useRef<HTMLDivElement | null>(null);
   const hideTimer = useRef<number | null>(null);
   const dragRef = useRef<{ x: number; y: number } | null>(null);
@@ -204,19 +204,6 @@ export const MtcDigitalCity: React.FC<DigitalCityProps> = ({
   const minimapUrl = `https://www.google.com/maps?q=${encodeURIComponent(searchQuery.trim() || `${here.lat.toFixed(6)},${here.lng.toFixed(6)}`)}&z=16&output=embed`;
 
   useEffect(() => { onLiveModeChange?.(liveMode); }, [liveMode, onLiveModeChange]);
-  useEffect(() => {
-    if (!liveMode) return undefined;
-    const id = window.setInterval(() => {
-      setPeoplePos((prev) => prev.map((person) => {
-        let x = person.x + person.vx;
-        let vx = person.vx;
-        if (x < 14 || x > 88) { vx = -vx; x = Math.max(14, Math.min(88, x)); }
-        return { ...person, x, vx, y: person.y + Math.sin(Date.now() / 900 + x) * 0.03 };
-      }));
-    }, 90);
-    return () => window.clearInterval(id);
-  }, [liveMode]);
-  useEffect(() => { setWalking(true); const t = setTimeout(() => setWalking(false), 1200); return () => clearTimeout(t); }, [pos]);
 
   /* auto-hide pasków w trybie gry: pokazują się na tap/ruch, chowają po 3,5 s */
   const pokeBars = useCallback(() => {
@@ -484,10 +471,11 @@ export const MtcDigitalCity: React.FC<DigitalCityProps> = ({
       onPointerDown={onPointerDown} onPointerMove={onPointerMove} onTouchStart={pokeBars}>
       {/* scena na cały ekran */}
       <div ref={sceneRef} tabIndex={0} role="application"
-        aria-label="Cyfrowe miasto 3D, tryb gry live. Kliknij lub stuknij, aby poruszyć awatarem, albo użyj klawiszy WASD i strzałek."
+        aria-label="Scena REAL, tryb gry live. Kliknij lub stuknij, aby przejść w to miejsce, albo użyj klawiszy WASD i strzałek."
         onClick={(e) => moveTo(e.clientX, e.clientY)} onKeyDown={onKey}
         className="absolute inset-0 overflow-hidden outline-none"
         style={{ background: galaxy ? '#01030d' : 'linear-gradient(180deg,#0b1e3a 0%,#12294d 34%,#1a3358 52%,#0a1c33 100%)' }}>
+        <SceneLifeStyle />
         {/* Sceny 1:1 z grafik Mikro: ulica Olkusz Rynek / globus w galaktyce */}
         {camera360 && !galaxy ? (
           <iframe key={`${here.lat.toFixed(4)}-${here.lng.toFixed(4)}`} title="Google Street View 360 — kamera live miasta"
@@ -520,26 +508,21 @@ export const MtcDigitalCity: React.FC<DigitalCityProps> = ({
               onClick={(e) => { e.stopPropagation(); pickCategory(pin.cat); pokeBars(); }}
               className="absolute z-10 -translate-x-1/2 cursor-pointer text-left"
               style={{ left: `${pin.x}%`, top: `${pin.y}%` }}>
-              <span className="flex items-start gap-1">
-                <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-black/40 text-[11px] backdrop-blur-sm"
-                  style={{ color: pin.color, boxShadow: `inset 0 0 0 2px ${pin.color}` }}>
-                  {pin.cat === 'NOCLEGI' ? '🛏' : pin.cat === 'KOMUNIKACJA' ? '🚌' : '💼'}
-                </span>
-                <span className="whitespace-pre-line text-[9.5px] font-bold leading-tight text-slate-100" style={{ textShadow: '0 1px 4px #000' }}>{pin.label}</span>
+              {/* jedna etykieta na pin: napis niesie grafika sceny, nakładka to sama ikona ze światłem */}
+              <span className="relative flex h-7 w-7 items-center justify-center rounded-full bg-black/35 text-[12px] backdrop-blur-sm"
+                style={{ color: pin.color, boxShadow: `inset 0 0 0 2px ${pin.color}, 0 0 16px ${pin.color}` }}>
+                {pin.cat === 'NOCLEGI' ? '🛏' : pin.cat === 'KOMUNIKACJA' ? '🚌' : '💼'}
+                <span aria-hidden="true" className="absolute inset-0 rounded-full" style={{ boxShadow: `inset 0 0 0 2px ${pin.color}`, animation: 'mtcPinPulse 2.2s ease-out infinite' }} />
               </span>
-              <span className="mx-auto mt-0.5 block h-16 w-[1.5px]" style={{ background: `linear-gradient(180deg,${pin.color},transparent)` }} />
-              <span className="mx-auto block h-1.5 w-1.5 rounded-full" style={{ background: pin.color }} />
             </button>
           ))}
           {peoplePos.map((person) => (
-            <div key={person.name} className="absolute z-10 -translate-x-1/2 text-center transition-[left,top] duration-100 ease-linear" style={{ left: `${person.x}%`, top: `${person.y}%` }}>
+            <div key={person.name} className="absolute z-10 -translate-x-1/2 -translate-y-1/2 text-center" style={{ left: `${person.x}%`, top: `${person.y}%` }}>
               <button type="button" aria-label={`Osoba ${person.name} — rozmowa i dodaj do znajomych`}
                 onClick={(e) => { e.stopPropagation(); setSelectedPerson(selectedPerson === person.name ? null : person.name); pokeBars(); }}
-                className="cursor-pointer">
-                <span className="mb-0.5 inline-flex items-center gap-1 rounded-full bg-black/35 px-2 py-0.5 text-[9.5px] font-black text-slate-100 backdrop-blur-sm">
-                  {person.name} <span aria-hidden="true">{person.icon}</span>{friends.includes(person.name) ? ' ✓' : ''}
-                </span>
-                <PersonAvatar shirt={person.shirt} scale={0.55 + ((person.y - 38) / 50) * 0.7} />
+                className="block h-28 w-16 cursor-pointer rounded-full"
+                style={{ animation: 'mtcPersonGlow 2.6s ease-in-out infinite' }}>
+                <span className="sr-only">{person.name} {person.icon}{friends.includes(person.name) ? ' w znajomych' : ''}</span>
               </button>
               {selectedPerson === person.name && (
                 <div className="absolute bottom-full left-1/2 z-30 mb-1 w-40 -translate-x-1/2 rounded-2xl bg-black/55 p-2 backdrop-blur-xl" role="menu" aria-label={`Akcje: ${person.name}`}>
@@ -556,20 +539,22 @@ export const MtcDigitalCity: React.FC<DigitalCityProps> = ({
               )}
             </div>
           ))}
-          <div className="absolute z-20 -translate-x-1/2 text-center" style={{ left: '50%', top: '52%' }}>
-            <div className="rounded-md bg-emerald-500/80 px-2 py-0.5 text-[9px] font-black tracking-wide text-slate-950 backdrop-blur-sm">START LIVE • AVATAR</div>
-            <button type="button" onClick={(e) => { e.stopPropagation(); setMessengerOpen((v) => !v); pokeBars(); }}
-              aria-label="Messenger live z translatorem PL CN"
-              className="mt-1 block cursor-pointer rounded-xl bg-black/35 px-3 py-1.5 text-left backdrop-blur-md">
-              <span className="block text-[10.5px] font-black text-cyan-100">[PL ⇄ CN]</span>
-              <span className="block text-[10.5px] font-bold text-slate-100">Rozmowa na żywo 🎙</span>
-              <span className="block text-[10px] tracking-[0.2em] text-cyan-300">▂▅▃▇▅▂▆▃</span>
-            </button>
+          {/* pozycja gracza w scenie REAL: sam świecący znacznik na ziemi, bez kreskówkowej postaci */}
+          <div aria-hidden="true" className="absolute z-20 transition-all duration-700 ease-out"
+            style={{ left: `${pos.x}%`, top: `${pos.y}%`, transform: 'translate(-50%,-50%)' }}>
+            <span className="relative block h-5 w-14 rounded-[50%] border-2 border-emerald-300/90"
+              style={{ boxShadow: '0 0 22px rgba(52,211,153,.85), inset 0 0 14px rgba(52,211,153,.55)', transform: `scale(${0.6 + ((pos.y - 38) / 50) * 0.8})` }}>
+              <span className="absolute inset-0 rounded-[50%] border border-emerald-200" style={{ animation: 'mtcPinPulse 1.8s ease-out infinite' }} />
+            </span>
           </div>
-          <div className="absolute z-20 transition-all duration-700 ease-out"
-            style={{ left: `${pos.x}%`, top: `${pos.y}%`, transform: 'translate(-50%,-100%)' }}>
-            <BigAvatar walking={walking} scale={0.55 + ((pos.y - 38) / 50) * 0.8} />
-          </div>
+          {/* życie sceny: ruchome pojazdy i migoczące latarnie */}
+          <SceneVehicle top="57%" duration="11s" delay="0s" body="#1f2937" />
+          <SceneVehicle top="63%" duration="14s" delay="4.5s" reverse body="#7f1d1d" />
+          <SceneVehicle top="52%" duration="17s" delay="8s" body="#164e63" />
+          <SceneLamp x="12%" y="47%" delay="0s" />
+          <SceneLamp x="38%" y="42%" delay="0.9s" />
+          <SceneLamp x="63%" y="44%" delay="1.7s" />
+          <SceneLamp x="88%" y="49%" delay="0.4s" />
         </div>
 
         <button type="button" aria-label="Poprzednia oferta" onClick={(e) => { e.stopPropagation(); setCardIdx(Math.max(0, safeIdx - 1)); pokeBars(); }}
