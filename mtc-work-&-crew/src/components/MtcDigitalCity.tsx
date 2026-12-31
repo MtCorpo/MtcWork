@@ -208,7 +208,7 @@ export interface DigitalCityProps {
 
 export const MtcDigitalCity: React.FC<DigitalCityProps> = ({
   jobs, catalogItems, searchQuery, onSearchChange, onChangePillar,
-  userLocation, onSelectJob, onChatJob, onChatCatalog, onLiveModeChange, nav,
+  userLocation, onSelectJob, onLiveModeChange, nav,
 }) => {
   const [category, setCategory] = useState<CityCategory>('ZLECENIA');
   const [radiusKm, setRadiusKm] = useState(10);
