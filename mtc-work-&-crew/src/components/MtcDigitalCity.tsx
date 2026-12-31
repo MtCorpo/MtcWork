@@ -142,6 +142,49 @@ const SceneLamp: React.FC<{ x: string; y: string; delay: string }> = ({ x, y, de
     }} />
 );
 
+
+/* Realistyczna postać gracza jak w Simsach: normalne proporcje, widok od tyłu,
+   chodzi po scenie (wymach nóg i rąk), kamera/teren przesuwa się razem z nią. */
+const RealCharacter: React.FC<{ walking: boolean; facing: 1 | -1; scale: number }> = ({ walking, facing, scale }) => (
+  <div aria-label="Postać gracza" style={{ width: 72, transform: `scale(${scale * facing}, ${scale})`, transformOrigin: '50% 100%' }}>
+    <style>{`@keyframes mtcLegSwing{0%,100%{transform:rotate(16deg)}50%{transform:rotate(-16deg)}}@keyframes mtcArmSwing{0%,100%{transform:rotate(-13deg)}50%{transform:rotate(13deg)}}@keyframes mtcBodyBob{0%,100%{transform:translateY(0)}50%{transform:translateY(-3px)}}`}</style>
+    <svg width="72" height="158" viewBox="0 0 72 158" role="img"
+      style={{ filter: 'drop-shadow(0 12px 14px rgba(0,0,0,.6))', animation: walking ? 'mtcBodyBob .42s ease-in-out infinite' : undefined }}>
+      <ellipse cx="36" cy="152" rx="22" ry="5" fill="rgba(0,0,0,.55)" />
+      <ellipse cx="36" cy="152" rx="18" ry="4" fill="none" stroke="#34d399" strokeWidth="2.5" opacity="0.9" />
+      {/* nogi w dżinsach i buty */}
+      <g style={{ transformOrigin: '31px 88px', animation: walking ? 'mtcLegSwing .42s ease-in-out infinite' : undefined }}>
+        <path d="M31 86 L28 132 L27 146" stroke="#26364d" strokeWidth="11" strokeLinecap="round" fill="none" />
+        <path d="M20 150 L34 150 L34 143 L24 143 Q19 143 20 150 Z" fill="#e5e7eb" />
+      </g>
+      <g style={{ transformOrigin: '41px 88px', animation: walking ? 'mtcLegSwing .42s ease-in-out infinite reverse' : undefined }}>
+        <path d="M41 86 L45 132 L46 146" stroke="#2f425c" strokeWidth="11" strokeLinecap="round" fill="none" />
+        <path d="M39 150 L54 150 L53 143 L43 143 Q38 143 39 150 Z" fill="#f3f4f6" />
+      </g>
+      {/* kurtka, plecy */}
+      <path d="M22 34 Q36 27 50 34 L48 88 Q36 93 24 88 Z" fill="#155e75" stroke="#0b3542" strokeWidth="1.5" />
+      <path d="M24 88 L48 88 L47 94 L25 94 Z" fill="#0f4658" />
+      <rect x="28" y="40" width="16" height="30" rx="6" fill="#92400e" stroke="#78350f" strokeWidth="1.5" />
+      <rect x="31" y="46" width="10" height="12" rx="3" fill="#b45309" />
+      {/* ręce */}
+      <g style={{ transformOrigin: '23px 40px', animation: walking ? 'mtcArmSwing .42s ease-in-out infinite' : undefined }}>
+        <path d="M23 40 L16 74" stroke="#155e75" strokeWidth="9" strokeLinecap="round" />
+        <circle cx="15" cy="78" r="4.5" fill="#d9a066" />
+      </g>
+      <g style={{ transformOrigin: '49px 40px', animation: walking ? 'mtcArmSwing .42s ease-in-out infinite reverse' : undefined }}>
+        <path d="M49 40 L56 74" stroke="#155e75" strokeWidth="9" strokeLinecap="round" />
+        <circle cx="57" cy="78" r="4.5" fill="#d9a066" />
+      </g>
+      {/* głowa od tyłu: włosy, szyja, uszy */}
+      <rect x="32" y="24" width="8" height="9" rx="3" fill="#d9a066" />
+      <circle cx="24" cy="17" r="3.4" fill="#d9a066" />
+      <circle cx="48" cy="17" r="3.4" fill="#d9a066" />
+      <circle cx="36" cy="15" r="12" fill="#d9a066" />
+      <path d="M24 16 Q22 2 36 2 Q50 2 48 16 Q48 27 42 25 Q36 29 30 25 Q24 27 24 16 Z" fill="#2b2118" />
+    </svg>
+  </div>
+);
+
 /* ---------------- Tryb gry / miasto cyfrowe ---------------- */
 
 interface Card {
@@ -171,6 +214,8 @@ export const MtcDigitalCity: React.FC<DigitalCityProps> = ({
   const [radiusKm, setRadiusKm] = useState(10);
   const [cardIdx, setCardIdx] = useState(0);
   const [pos, setPos] = useState({ x: 50, y: 68 });
+  const [walking, setWalking] = useState(false);
+  const [facing, setFacing] = useState<1 | -1>(1);
   const [liveMode, setLiveMode] = useState(true); // tryb gry live 24/7
   const [messengerOpen, setMessengerOpen] = useState(false);
   const [messages, setMessages] = useState<string[]>([]);
@@ -291,15 +336,18 @@ export const MtcDigitalCity: React.FC<DigitalCityProps> = ({
   const safeIdx = cards.length ? Math.min(cardIdx, cards.length - 1) : 0;
   const card = cards[safeIdx];
 
+  useEffect(() => { setWalking(true); const t = setTimeout(() => setWalking(false), 900); return () => clearTimeout(t); }, [pos]);
   const moveTo = (clientX: number, clientY: number) => {
     const el = sceneRef.current; if (!el) return;
     const r = el.getBoundingClientRect();
+    setFacing(clientX - r.left > (pos.x / 100) * r.width ? 1 : -1);
     setPos({
       x: Math.max(8, Math.min(92, ((clientX - r.left) / r.width) * 100)),
       y: Math.max(38, Math.min(88, ((clientY - r.top) / r.height) * 100)),
     });
   };
   const moveAvatar = (dx: number, dy: number) => {
+    if (dx !== 0) setFacing(dx > 0 ? 1 : -1);
     setPos((p) => ({ x: Math.max(8, Math.min(92, p.x + dx)), y: Math.max(38, Math.min(88, p.y + dy)) }));
     // ruch bohatera przesuwa kamerę 360 po ulicach jak w rzeczywistości
     setPlace((prev) => {
@@ -485,8 +533,8 @@ export const MtcDigitalCity: React.FC<DigitalCityProps> = ({
         <img src={galaxy ? GALAXY_SCENE : STREET_SCENE} alt="" aria-hidden="true" draggable={false}
           className="absolute inset-0 h-full w-full object-cover"
           style={{
-            transform: `scale(${1.06 + spread * 0.22}) translate(${tilt.x * -16}px, ${tilt.y * -12}px)`,
-            transition: 'transform .25s ease-out',
+            transform: `scale(${1.14 + spread * 0.22}) translate(${tilt.x * -16 + (50 - pos.x) * 0.9}px, ${tilt.y * -12 + (68 - pos.y) * 0.55}px)`,
+            transition: 'transform .8s ease-out',
           }} />
         )}
         {galaxy && (
@@ -539,13 +587,10 @@ export const MtcDigitalCity: React.FC<DigitalCityProps> = ({
               )}
             </div>
           ))}
-          {/* pozycja gracza w scenie REAL: sam świecący znacznik na ziemi, bez kreskówkowej postaci */}
-          <div aria-hidden="true" className="absolute z-20 transition-all duration-700 ease-out"
-            style={{ left: `${pos.x}%`, top: `${pos.y}%`, transform: 'translate(-50%,-50%)' }}>
-            <span className="relative block h-5 w-14 rounded-[50%] border-2 border-emerald-300/90"
-              style={{ boxShadow: '0 0 22px rgba(52,211,153,.85), inset 0 0 14px rgba(52,211,153,.55)', transform: `scale(${0.6 + ((pos.y - 38) / 50) * 0.8})` }}>
-              <span className="absolute inset-0 rounded-[50%] border border-emerald-200" style={{ animation: 'mtcPinPulse 1.8s ease-out infinite' }} />
-            </span>
+          {/* postać gracza jak w Simsach: realistyczna, chodzi po scenie między ludźmi */}
+          <div className="absolute z-20 transition-all duration-700 ease-out"
+            style={{ left: `${pos.x}%`, top: `${pos.y}%`, transform: 'translate(-50%,-100%)' }}>
+            <RealCharacter walking={walking} facing={facing} scale={0.62 + ((pos.y - 38) / 50) * 0.75} />
           </div>
           {/* życie sceny: ruchome pojazdy i migoczące latarnie */}
           <SceneVehicle top="57%" duration="11s" delay="0s" body="#1f2937" />
