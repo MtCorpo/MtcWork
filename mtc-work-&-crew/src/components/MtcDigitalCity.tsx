@@ -1,35 +1,47 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  BedDouble, Briefcase, Bus, ChevronDown, ChevronLeft, ChevronRight, ChevronUp,
-  Compass, Globe2, Map as MapIcon, Menu, MessageCircle, Navigation, Orbit,
-  Search, Shirt, Star, Video, X, UserPlus, Camera, KeyRound, Wifi, TrainFront, Route, Wrench, Hammer, Landmark, Coffee,
+  BedDouble, Briefcase, Bus, Car, ChevronLeft, ChevronRight, Compass, Globe2,
+  Map as MapIcon, Menu, MessageCircle, Navigation, PersonStanding, Plane,
+  Search, Shirt, Star, UserPlus, Video, X,
 } from 'lucide-react';
 import type { AnnouncementModule, JobItem } from '../types/jobs';
 import type { GlobalCatalogEntry, WorldPillar } from '../data/globalCatalog';
-import { GALAXY_SCENE, STREET_SCENE } from '../data/sceneImages';
-import { generateScene, type SceneRequest } from '../lib/sceneGenerator';
-import { MtcNetworkPanel, MtcShopPanel } from './MtcV02Panels';
+import { STREET_SCENE } from '../data/sceneImages';
+import { MTC_LISTING_COUNTS } from '../data/mtcListings';
 
 /**
- * MTC Work — tryb gry live 24/7 (korekta Mikro 2026-12-31):
- * - w trybie gry wszystkie menu/opcje chowają się szufladkowo: funkcje mapy
- *   w przezroczystym pasku u samej góry, reszta w dolnym pasku menu,
- *   który sam się chowa (auto-hide) i wraca na tap/ruch;
- * - mapa/globus na cały ekran smartfona, bez ram, pełna przezroczystość UI;
- * - galaktyka: nakładka kosmosu (gwiazdy/mgławice) rozkładana ruchem
- *   smartfona (DeviceOrientation, zgoda systemu) + fallback dotykowy;
- * - scena REAL: bez kreskówkowych awatarów, realistyczni ludzie sceny,
- *   ruchome pojazdy i życie gry; messenger tylko w trybie gry live;
- *   poza trybem gry normalny interfejs bez dublujących się awatarów.
+ * MTC Work — cyfrowa podróż 3D (grafika Mikro 2026-12-31, 1:1):
+ * panel w zaokrąglonej ramie, pigułki regionów (Świat/Polska/Niemcy/
+ * Hiszpania/192) i kategorii (Zlecenia/Noclegi/Komunikacja/Zwiedzanie),
+ * scena LIVE STREET VIEW z awatarem od tyłu między ludźmi, pinami ofert,
+ * ruchomymi pojazdami, busem i samolotem; podróż po świecie pieszo,
+ * autem, busem i samolotem; boczne Dam pracę / Szukam; wyszukiwarka
+ * z suwakiem promienia i karta ogłoszeń pod sceną.
+ * Ogłoszenia: tylko MTC/MMT (1352), dane z propsów bez zmian.
  */
 
 export type CityCategory = 'ZLECENIA' | 'NOCLEGI' | 'KOMUNIKACJA' | 'ZWIEDZANIE';
+type TravelMode = 'PIESZO' | 'AUTO' | 'BUS' | 'SAMOLOT';
 
 const CATEGORIES: Array<{ id: CityCategory; label: string; icon: React.ReactNode }> = [
   { id: 'ZLECENIA', label: 'Zlecenia', icon: <Briefcase className="h-3.5 w-3.5" /> },
   { id: 'NOCLEGI', label: 'Noclegi', icon: <BedDouble className="h-3.5 w-3.5" /> },
   { id: 'KOMUNIKACJA', label: 'Komunikacja', icon: <Bus className="h-3.5 w-3.5" /> },
   { id: 'ZWIEDZANIE', label: 'Zwiedzanie', icon: <Compass className="h-3.5 w-3.5" /> },
+];
+
+const REGIONS = [
+  { id: 'SWIAT', label: '🌐 Świat', place: 'Olkusz (Rynek)', query: '' },
+  { id: 'POLSKA', label: '🇵🇱 Polska', place: 'Olkusz (Rynek)', query: '' },
+  { id: 'NIEMCY', label: '🇩🇪 Niemcy', place: 'Berlin', query: 'Berlin' },
+  { id: 'HISZPANIA', label: '🇪🇸 Hiszpania', place: 'Madryt', query: 'Madryt' },
+];
+
+const TRAVEL: Array<{ id: TravelMode; label: string; icon: React.ReactNode }> = [
+  { id: 'PIESZO', label: 'Pieszo', icon: <PersonStanding className="h-3.5 w-3.5" /> },
+  { id: 'AUTO', label: 'Auto', icon: <Car className="h-3.5 w-3.5" /> },
+  { id: 'BUS', label: 'Bus', icon: <Bus className="h-3.5 w-3.5" /> },
+  { id: 'SAMOLOT', label: 'Samolot', icon: <Plane className="h-3.5 w-3.5" /> },
 ];
 
 function haversineKm(a: { lat: number; lng: number }, b: { lat: number; lng: number }): number {
@@ -75,8 +87,8 @@ export const MtcNavDrawer: React.FC<NavDrawerProps> = ({
                 className="rounded-full bg-white/10 p-1.5 text-slate-200 cursor-pointer"><X className="h-4 w-4" /></button>
             </div>
             <div className="mb-1 px-1 text-[9px] font-black uppercase tracking-widest text-slate-400">Widok mapy</div>
-            <button type="button" className={item} onClick={go(onOpenGlobe)}><Globe2 className="h-4 w-4 text-cyan-300" /> Glob · 192 stolice „jak będziemy w strefie naborów pracowniczych, na pewno się odezwiemy”</button>
-            <button type="button" className={item} onClick={go(onOpenCity)}><Navigation className="h-4 w-4 text-emerald-300" /> Miasto cyfrowe · tryb gry live</button>
+            <button type="button" className={item} onClick={go(onOpenCity)}><Navigation className="h-4 w-4 text-emerald-300" /> Cyfrowa podróż 3D · ulica z awatarem</button>
+            <button type="button" className={item} onClick={go(onOpenGlobe)}><Globe2 className="h-4 w-4 text-cyan-300" /> Glob · 192 stolice</button>
             <button type="button" className={item} onClick={go(onOpenGoogleMap)}><MapIcon className="h-4 w-4 text-sky-300" /> Mapa Google / Leaflet OSM</button>
             <div className="mb-1 mt-3 px-1 text-[9px] font-black uppercase tracking-widest text-slate-400">Kategorie ofert</div>
             {CATEGORIES.map((c) => (
@@ -93,7 +105,7 @@ export const MtcNavDrawer: React.FC<NavDrawerProps> = ({
             <button type="button" className={item} onClick={go(onAvatarShop)}><Shirt className="h-4 w-4 text-fuchsia-300" /> Marketplace awatara Dillo</button>
             <a className={item} href="tel:+48663551361"><MessageCircle className="h-4 w-4 text-emerald-300" /> Kontakt 663 551 361 (PL) · translator</a>
             <p className="mt-3 px-1 text-[10px] leading-snug text-slate-400">
-              Oferty w trakcie rozwoju — „jak będziemy w strefie naborów pracowniczych, na pewno się odezwiemy”. Przeszukiwanie działa lokalnie (demo).
+              {MTC_LISTING_COUNTS.total} ogłoszeń tylko MTC/MMT. Oferty w trakcie rozwoju — „jak będziemy w strefie naborów pracowniczych, na pewno się odezwiemy”.
             </p>
           </aside>
         </div>
@@ -102,70 +114,74 @@ export const MtcNavDrawer: React.FC<NavDrawerProps> = ({
   );
 };
 
-/* ---------------- Scena REAL: życie gry bez kreskówkowych awatarów ----------------
-   Niebieskie (kreskówkowe postacie nakładki) znikają, zieloni (realistyczni
-   ludzie z grafiki / kamery 360) żyją: klikalne strefy na ludziach sceny,
-   ruchome pojazdy, migoczące latarnie, pulsujące światła pinów. */
+/* ---------------- Animacje sceny ---------------- */
 
-const SceneLifeStyle: React.FC = () => (
+const SceneStyle: React.FC = () => (
   <style>{`
-    @keyframes mtcDriveRight{0%{left:-18%;transform:translateY(0) scale(.55);opacity:0}8%{opacity:1}55%{transform:translateY(2.2vh) scale(.9)}92%{opacity:1}100%{left:104%;transform:translateY(3.4vh) scale(1.25);opacity:0}}
-    @keyframes mtcDriveLeft{0%{left:104%;transform:translateY(0) scale(1.15);opacity:0}8%{opacity:1}55%{transform:translateY(-1.6vh) scale(.8)}92%{opacity:1}100%{left:-18%;transform:translateY(-2.6vh) scale(.5);opacity:0}}
-    @keyframes mtcLampFlicker{0%,100%{opacity:.55;transform:scale(1)}42%{opacity:1;transform:scale(1.35)}58%{opacity:.35;transform:scale(.9)}74%{opacity:.95;transform:scale(1.2)}}
+    @keyframes mtcDriveRight{0%{left:-24%;opacity:0}8%{opacity:1}92%{opacity:1}100%{left:106%;opacity:0}}
+    @keyframes mtcDriveLeft{0%{left:106%;opacity:0}8%{opacity:1}92%{opacity:1}100%{left:-24%;opacity:0}}
+    @keyframes mtcFly{0%{left:-16%;top:16%;opacity:0}10%{opacity:1}55%{top:7%}90%{opacity:1}100%{left:108%;top:3%;opacity:0}}
     @keyframes mtcPinPulse{0%{transform:scale(.7);opacity:.95}100%{transform:scale(2.1);opacity:0}}
-    @keyframes mtcPersonGlow{0%,100%{box-shadow:0 0 0 0 rgba(52,211,153,.0),0 0 18px 2px rgba(52,211,153,.25)}50%{box-shadow:0 0 0 3px rgba(52,211,153,.25),0 0 30px 6px rgba(52,211,153,.45)}}
-    @keyframes mtcHeadlight{0%,100%{opacity:.75}50%{opacity:1}}
+    @keyframes mtcLegSwing{0%,100%{transform:rotate(16deg)}50%{transform:rotate(-16deg)}}
+    @keyframes mtcArmSwing{0%,100%{transform:rotate(-13deg)}50%{transform:rotate(13deg)}}
+    @keyframes mtcBodyBob{0%,100%{transform:translateY(0)}50%{transform:translateY(-3px)}}
+    @keyframes mtcLampFlicker{0%,100%{opacity:.55}50%{opacity:1}}
   `}</style>
 );
 
-/* Ruchomy pojazd sceny: sylwetka auta ze światłami, jedzie ulicą w perspektywie */
-const SceneVehicle: React.FC<{ top: string; duration: string; delay: string; reverse?: boolean; body: string }> = ({ top, duration, delay, reverse, body }) => (
-  <div aria-hidden="true" className="pointer-events-none absolute z-[15] w-[21%] max-w-[150px]"
-    style={{ top, left: reverse ? '104%' : '-18%', animation: `${reverse ? 'mtcDriveLeft' : 'mtcDriveRight'} ${duration} linear ${delay} infinite` }}>
+const SceneCar: React.FC<{ top: string; duration: string; delay: string; reverse?: boolean; body: string }> = ({ top, duration, delay, reverse, body }) => (
+  <div aria-hidden="true" className="pointer-events-none absolute z-[15] w-[24%]"
+    style={{ top, left: reverse ? '106%' : '-24%', animation: `${reverse ? 'mtcDriveLeft' : 'mtcDriveRight'} ${duration} linear ${delay} infinite` }}>
     <svg viewBox="0 0 160 62" className="w-full" style={{ transform: reverse ? 'scaleX(-1)' : undefined, filter: 'drop-shadow(0 8px 10px rgba(0,0,0,.65))' }}>
       <path d="M8 44 Q10 32 30 29 L48 15 Q54 10 66 10 L98 10 Q110 10 120 20 L138 29 Q152 32 153 42 L152 48 Q151 52 144 52 L136 52 A13 13 0 0 0 110 52 L52 52 A13 13 0 0 0 26 52 L14 52 Q7 52 8 44 Z" fill={body} stroke="rgba(255,255,255,.28)" strokeWidth="1.5" />
       <path d="M52 27 L64 15 L80 15 L80 27 Z M86 15 L100 15 L114 27 L86 27 Z" fill="#bfe9ff" opacity="0.85" />
       <circle cx="39" cy="52" r="10" fill="#0b1220" stroke="#94a3b8" strokeWidth="2.5" />
       <circle cx="123" cy="52" r="10" fill="#0b1220" stroke="#94a3b8" strokeWidth="2.5" />
-      <ellipse cx="150" cy="40" rx="5" ry="3.4" fill="#fef9c3" style={{ animation: 'mtcHeadlight 1.1s ease-in-out infinite' }} />
-      <path d="M152 40 L160 34 L160 47 Z" fill="rgba(254,249,195,.4)" />
+      <ellipse cx="150" cy="40" rx="5" ry="3.4" fill="#fef9c3" />
       <ellipse cx="11" cy="40" rx="4" ry="3" fill="#f87171" />
     </svg>
   </div>
 );
 
-/* Migocząca latarnia sceny */
-const SceneLamp: React.FC<{ x: string; y: string; delay: string }> = ({ x, y, delay }) => (
-  <span aria-hidden="true" className="pointer-events-none absolute z-[14] h-7 w-7 -translate-x-1/2 -translate-y-1/2 rounded-full"
-    style={{
-      left: x, top: y,
-      background: 'radial-gradient(circle,rgba(254,240,180,.95) 0%,rgba(251,191,36,.45) 38%,transparent 72%)',
-      animation: `mtcLampFlicker 2.8s ease-in-out ${delay} infinite`,
-    }} />
+const SceneBus: React.FC<{ top: string; duration: string; delay: string }> = ({ top, duration, delay }) => (
+  <div aria-hidden="true" className="pointer-events-none absolute z-[16] w-[38%]"
+    style={{ top, left: '-40%', animation: `mtcDriveRight ${duration} linear ${delay} infinite` }}>
+    <svg viewBox="0 0 220 84" className="w-full" style={{ filter: 'drop-shadow(0 10px 12px rgba(0,0,0,.7))' }}>
+      <rect x="6" y="10" width="196" height="52" rx="12" fill="#0e7490" stroke="rgba(255,255,255,.35)" strokeWidth="2" />
+      <rect x="6" y="44" width="196" height="8" fill="#facc15" />
+      {[0, 1, 2, 3, 4, 5].map((i) => (
+        <rect key={i} x={16 + i * 30} y="18" width="24" height="20" rx="4" fill="#bfe9ff" opacity="0.9" />
+      ))}
+      <rect x="186" y="18" width="14" height="34" rx="4" fill="#e0f2fe" opacity="0.85" />
+      <text x="52" y="60" fontSize="11" fontWeight="900" fill="#ffffff">MTC · BUS</text>
+      <circle cx="48" cy="66" r="13" fill="#0b1220" stroke="#94a3b8" strokeWidth="3" />
+      <circle cx="168" cy="66" r="13" fill="#0b1220" stroke="#94a3b8" strokeWidth="3" />
+      <ellipse cx="200" cy="52" rx="5" ry="4" fill="#fef9c3" />
+    </svg>
+  </div>
 );
 
+const ScenePlane: React.FC<{ duration: string; delay: string }> = ({ duration, delay }) => (
+  <div aria-hidden="true" className="pointer-events-none absolute z-[14] w-[26%]"
+    style={{ left: '-16%', top: '14%', animation: `mtcFly ${duration} linear ${delay} infinite` }}>
+    <svg viewBox="0 0 200 70" className="w-full" style={{ filter: 'drop-shadow(0 6px 10px rgba(0,0,0,.55))' }}>
+      <path d="M6 44 Q60 34 128 30 L178 26 Q196 25 194 33 Q192 40 172 42 L120 46 L96 62 L82 62 L94 47 L52 50 L34 60 L24 59 L34 49 Q10 50 6 44 Z" fill="#e2e8f0" stroke="#94a3b8" strokeWidth="1.5" />
+      <path d="M88 32 L118 12 L132 12 L112 31 Z" fill="#38bdf8" />
+      <path d="M20 42 L8 24 L20 23 L34 40 Z" fill="#0284c7" />
+      {[0, 1, 2, 3, 4, 5, 6, 7].map((i) => (
+        <circle key={i} cx={70 + i * 13} cy="36" r="3" fill="#0c4a6e" />
+      ))}
+      <path d="M2 48 Q-30 52 -70 58" stroke="rgba(255,255,255,.55)" strokeWidth="3" fill="none" strokeLinecap="round" />
+    </svg>
+  </div>
+);
 
-/* Realistyczna postać gracza jak w Simsach: normalne proporcje, widok od tyłu,
-   chodzi po scenie (wymach nóg i rąk), kamera/teren przesuwa się razem z nią. */
-export type CameraView = 'plecy' | 'bok' | 'gora' | 'pierwsza';
-const RealCharacter: React.FC<{ walking: boolean; facing: 1 | -1; scale: number; view?: CameraView }> = ({ walking, facing, scale, view = 'plecy' }) => (
-  view === 'gora' ? (
-    <div aria-label="Postać gracza z góry" style={{ width: 54, transform: `scale(${scale})`, transformOrigin: '50% 100%' }}>
-      <svg width="54" height="54" viewBox="0 0 54 54" role="img" style={{ filter: 'drop-shadow(0 8px 10px rgba(0,0,0,.6))' }}>
-        <ellipse cx="27" cy="30" rx="20" ry="16" fill="#155e75" stroke="#34d399" strokeWidth="2.5" />
-        <circle cx="27" cy="24" r="10" fill="#2b2118" />
-        <rect x="20" y="30" width="14" height="10" rx="4" fill="#92400e" />
-        <path d={`M27 6 L${27 + facing * 7} 16 L${27 - facing * 2} 14 Z`} fill="#fbbf24" />
-      </svg>
-    </div>
-  ) : (
-  <div aria-label="Postać gracza" style={{ width: 72, transform: view === 'bok' ? `scale(${scale * facing * 0.72}, ${scale}) skewY(-3deg)` : `scale(${scale * facing}, ${scale})`, transformOrigin: '50% 100%' }}>
-    <style>{`@keyframes mtcLegSwing{0%,100%{transform:rotate(16deg)}50%{transform:rotate(-16deg)}}@keyframes mtcArmSwing{0%,100%{transform:rotate(-13deg)}50%{transform:rotate(13deg)}}@keyframes mtcBodyBob{0%,100%{transform:translateY(0)}50%{transform:translateY(-3px)}}`}</style>
-    <svg width="72" height="158" viewBox="0 0 72 158" role="img"
+/* Awatar od tyłu, normalne proporcje, chodzi między ludźmi sceny */
+const Avatar: React.FC<{ walking: boolean; facing: 1 | -1 }> = ({ walking, facing }) => (
+  <div aria-label="Awatar gracza" style={{ width: 64, transform: `scaleX(${facing})`, transformOrigin: '50% 100%' }}>
+    <svg width="64" height="142" viewBox="0 0 72 158" role="img"
       style={{ filter: 'drop-shadow(0 12px 14px rgba(0,0,0,.6))', animation: walking ? 'mtcBodyBob .42s ease-in-out infinite' : undefined }}>
-      <ellipse cx="36" cy="152" rx="22" ry="5" fill="rgba(0,0,0,.55)" />
-      <ellipse cx="36" cy="152" rx="18" ry="4" fill="none" stroke="#34d399" strokeWidth="2.5" opacity="0.9" />
-      {/* nogi w dżinsach i buty */}
+      <ellipse cx="36" cy="152" rx="20" ry="5" fill="none" stroke="#34d399" strokeWidth="2.5" opacity="0.95" />
       <g style={{ transformOrigin: '31px 88px', animation: walking ? 'mtcLegSwing .42s ease-in-out infinite' : undefined }}>
         <path d="M31 86 L28 132 L27 146" stroke="#26364d" strokeWidth="11" strokeLinecap="round" fill="none" />
         <path d="M20 150 L34 150 L34 143 L24 143 Q19 143 20 150 Z" fill="#e5e7eb" />
@@ -174,12 +190,9 @@ const RealCharacter: React.FC<{ walking: boolean; facing: 1 | -1; scale: number;
         <path d="M41 86 L45 132 L46 146" stroke="#2f425c" strokeWidth="11" strokeLinecap="round" fill="none" />
         <path d="M39 150 L54 150 L53 143 L43 143 Q38 143 39 150 Z" fill="#f3f4f6" />
       </g>
-      {/* kurtka, plecy */}
       <path d="M22 34 Q36 27 50 34 L48 88 Q36 93 24 88 Z" fill="#155e75" stroke="#0b3542" strokeWidth="1.5" />
-      <path d="M24 88 L48 88 L47 94 L25 94 Z" fill="#0f4658" />
       <rect x="28" y="40" width="16" height="30" rx="6" fill="#92400e" stroke="#78350f" strokeWidth="1.5" />
       <rect x="31" y="46" width="10" height="12" rx="3" fill="#b45309" />
-      {/* ręce */}
       <g style={{ transformOrigin: '23px 40px', animation: walking ? 'mtcArmSwing .42s ease-in-out infinite' : undefined }}>
         <path d="M23 40 L16 74" stroke="#155e75" strokeWidth="9" strokeLinecap="round" />
         <circle cx="15" cy="78" r="4.5" fill="#d9a066" />
@@ -188,18 +201,34 @@ const RealCharacter: React.FC<{ walking: boolean; facing: 1 | -1; scale: number;
         <path d="M49 40 L56 74" stroke="#155e75" strokeWidth="9" strokeLinecap="round" />
         <circle cx="57" cy="78" r="4.5" fill="#d9a066" />
       </g>
-      {/* głowa od tyłu: włosy, szyja, uszy */}
       <rect x="32" y="24" width="8" height="9" rx="3" fill="#d9a066" />
-      <circle cx="24" cy="17" r="3.4" fill="#d9a066" />
-      <circle cx="48" cy="17" r="3.4" fill="#d9a066" />
       <circle cx="36" cy="15" r="12" fill="#d9a066" />
       <path d="M24 16 Q22 2 36 2 Q50 2 48 16 Q48 27 42 25 Q36 29 30 25 Q24 27 24 16 Z" fill="#2b2118" />
     </svg>
   </div>
-  )
 );
 
-/* ---------------- Tryb gry / miasto cyfrowe ---------------- */
+/* Człowiek sceny z plakietką imienia, klikalny */
+const ScenePerson: React.FC<{ name: string; note: string; x: string; y: string; coat: string; onTap: () => void }> = ({ name, note, x, y, coat, onTap }) => (
+  <div className="absolute z-[18] -translate-x-1/2 -translate-y-full text-center" style={{ left: x, top: y }}>
+    <span className="mb-0.5 inline-block whitespace-nowrap rounded-full bg-black/55 px-2 py-0.5 text-[9px] font-black text-cyan-100 backdrop-blur-md">
+      {name} <span className="text-slate-300">{note}</span>
+    </span>
+    <button type="button" aria-label={`Osoba ${name} — rozmowa i dodaj do znajomych`} onClick={(e) => { e.stopPropagation(); onTap(); }}
+      className="mx-auto block cursor-pointer">
+      <svg width="34" height="76" viewBox="0 0 72 158" role="img" style={{ filter: 'drop-shadow(0 8px 8px rgba(0,0,0,.55))' }}>
+        <ellipse cx="36" cy="152" rx="18" ry="4" fill="none" stroke="#22d3ee" strokeWidth="2.5" opacity="0.85" />
+        <path d="M31 86 L28 146 M41 86 L45 146" stroke="#1e293b" strokeWidth="11" strokeLinecap="round" fill="none" />
+        <path d="M22 34 Q36 27 50 34 L48 88 Q36 93 24 88 Z" fill={coat} />
+        <path d="M23 40 L16 74 M49 40 L56 74" stroke={coat} strokeWidth="9" strokeLinecap="round" />
+        <circle cx="36" cy="15" r="12" fill="#d9a066" />
+        <path d="M24 16 Q22 2 36 2 Q50 2 48 16 Q48 25 42 24 Q36 27 30 24 Q24 25 24 16 Z" fill="#1f2937" />
+      </svg>
+    </button>
+  </div>
+);
+
+/* ---------------- Cyfrowa podróż 3D ---------------- */
 
 interface Card {
   id: string; name: string; subtitle: string; title: string; city: string;
@@ -220,111 +249,37 @@ export interface DigitalCityProps {
   nav: NavDrawerProps;
 }
 
+const PIN_SPOTS = [
+  { x: 16, y: 26, color: '#22d3ee' },
+  { x: 38, y: 32, color: '#facc15' },
+  { x: 58, y: 36, color: '#fb7185' },
+  { x: 72, y: 42, color: '#38bdf8' },
+  { x: 88, y: 28, color: '#22d3ee' },
+];
+
 export const MtcDigitalCity: React.FC<DigitalCityProps> = ({
   jobs, catalogItems, searchQuery, onSearchChange, onChangePillar,
-  userLocation, onSelectJob, onLiveModeChange, nav,
+  userLocation, onSelectJob, onChatJob, onLiveModeChange, nav,
 }) => {
   const [category, setCategory] = useState<CityCategory>('ZLECENIA');
+  const [region, setRegion] = useState(REGIONS[0]);
+  const [travel, setTravel] = useState<TravelMode>('PIESZO');
   const [radiusKm, setRadiusKm] = useState(10);
   const [cardIdx, setCardIdx] = useState(0);
-  const [pos, setPos] = useState({ x: 50, y: 68 });
+  const [zoom, setZoom] = useState(1);
+  const [pos, setPos] = useState({ x: 50, y: 88 });
   const [walking, setWalking] = useState(false);
   const [facing, setFacing] = useState<1 | -1>(1);
-  const [world, setWorld] = useState({ x: 0, y: 0 }); // przebyta droga: ulica/mapa przesuwa się z bohaterem
-  const heldRef = useRef({ x: 0, y: 0 });
-  const targetRef = useRef<{ x: number; y: number } | null>(null);
-  const [liveMode, setLiveMode] = useState(true); // tryb gry live 24/7
-  const [messengerOpen, setMessengerOpen] = useState(false);
-  const [chatPartner, setChatPartner] = useState<string | null>(null); // jeden czat, zawsze widać z kim się pisze
+  const [world, setWorld] = useState({ x: 0, y: 0 });
+  const [selectedPerson, setSelectedPerson] = useState<string | null>(null);
+  const [friends, setFriends] = useState<string[]>([]);
+  const [chatPartner, setChatPartner] = useState<string | null>(null);
   const [messages, setMessages] = useState<string[]>([]);
   const [draft, setDraft] = useState('');
-  const [zoom, setZoom] = useState(1);
-  const [region, setRegion] = useState('SWIAT');
-  const [galaxy, setGalaxy] = useState(false);
-  const [camera360, setCamera360] = useState(false);
-  const [generatorOn, setGeneratorOn] = useState(true);
-  const [generatedScene, setGeneratedScene] = useState<string | null>(null);
-  const [sceneSource, setSceneSource] = useState<string>('grafika Mikro');
-  const [sceneLoading, setSceneLoading] = useState(false);
-  const [place, setPlace] = useState<{ lat: number; lng: number } | null>(null);
-  const [heading, setHeading] = useState(0);
-  const [tilt, setTilt] = useState({ x: 0, y: 0 });
-  const [spread, setSpread] = useState(0);
-  const [motionNote, setMotionNote] = useState('');
-  const [barsVisible, setBarsVisible] = useState(true);
-  const [drawerOpen, setDrawerOpen] = useState(false);
-  const [selectedPerson, setSelectedPerson] = useState<string | null>(null);
-  const [cameraView, setCameraView] = useState<CameraView>('plecy'); // v02: kamery postaci
-  const [panel, setPanel] = useState<'sklep' | 'siec' | null>(null); // v02: sklep / huby+stolice
-  const [friends, setFriends] = useState<string[]>([]);
-  const [friendNote, setFriendNote] = useState('');
-  // klikalne strefy na realistycznych ludziach sceny (grafika/kamera REAL)
-  const peoplePos = [
-    { name: 'MTC_Kamil', x: 17, y: 68, icon: '💬' },
-    { name: 'Chen_Li', x: 74, y: 62, icon: '💬' },
-    { name: 'Elena', x: 86, y: 71, icon: '📞' },
-    { name: 'Kurier_MK', x: 30, y: 56, icon: '🚲' },
-    { name: 'Obsługa_huba', x: 58, y: 52, icon: '🏭' },
-    { name: 'Pielęgniarka_MMT', x: 42, y: 74, icon: '🩺' },
-    { name: 'Producent_lokalny', x: 8, y: 54, icon: '🥖' },
-    { name: 'Ambasador_RGE', x: 92, y: 50, icon: '🌍' },
-  ];
   const sceneRef = useRef<HTMLDivElement | null>(null);
-  const hideTimer = useRef<number | null>(null);
-  const dragRef = useRef<{ x: number; y: number } | null>(null);
-  const origin = userLocation || { lat: 50.2912, lng: 19.563 }; // Olkusz (demo)
-  const here = place || origin;
-  const streetViewUrl = `https://www.google.com/maps?q=&layer=c&cbll=${here.lat.toFixed(6)},${here.lng.toFixed(6)}&cbp=11,${heading},0,0,0&output=svembed`;
-  const minimapUrl = `https://www.google.com/maps?q=${encodeURIComponent(searchQuery.trim() || `${here.lat.toFixed(6)},${here.lng.toFixed(6)}`)}&z=16&output=embed`;
+  const origin = userLocation || { lat: 50.2912, lng: 19.563 }; // Olkusz
 
-  useEffect(() => { onLiveModeChange?.(liveMode); }, [liveMode, onLiveModeChange]);
-
-  /* auto-hide pasków w trybie gry: pokazują się na tap/ruch, chowają po 3,5 s */
-  const pokeBars = useCallback(() => {
-    setBarsVisible(true);
-    if (hideTimer.current) window.clearTimeout(hideTimer.current);
-    hideTimer.current = window.setTimeout(() => { setBarsVisible(false); setDrawerOpen(false); }, 3500);
-  }, []);
-  useEffect(() => {
-    if (!liveMode) return undefined;
-    pokeBars();
-    return () => { if (hideTimer.current) window.clearTimeout(hideTimer.current); };
-  }, [liveMode, pokeBars]);
-
-  /* ruch smartfona -> galaktyka (DeviceOrientation) */
-  useEffect(() => {
-    if (!galaxy) return undefined;
-    const onOrient = (e: DeviceOrientationEvent) => {
-      if (e.gamma == null || e.beta == null) return;
-      const x = Math.max(-1, Math.min(1, e.gamma / 35));
-      const y = Math.max(-1, Math.min(1, (e.beta - 45) / 35));
-      setTilt({ x, y });
-      setSpread(Math.min(1, Math.hypot(x, y)));
-    };
-    window.addEventListener('deviceorientation', onOrient);
-    return () => window.removeEventListener('deviceorientation', onOrient);
-  }, [galaxy]);
-
-  const toggleGalaxy = async () => {
-    if (galaxy) { setGalaxy(false); setSpread(0); setTilt({ x: 0, y: 0 }); return; }
-    setGalaxy(true);
-    const DOE = window.DeviceOrientationEvent as unknown as {
-      requestPermission?: () => Promise<'granted' | 'denied'>;
-    } | undefined;
-    if (DOE && typeof DOE.requestPermission === 'function') {
-      try {
-        const res = await DOE.requestPermission();
-        setMotionNote(res === 'granted'
-          ? 'Ruch smartfona aktywny — obracaj telefonem.'
-          : 'Brak zgody na ruch — przeciągaj palcem po kosmosie.');
-      } catch {
-        setMotionNote('Przeciągaj palcem po kosmosie, aby rozłożyć galaktykę.');
-      }
-    } else {
-      setMotionNote('Ruszaj smartfonem albo przeciągaj palcem po kosmosie.');
-    }
-    pokeBars();
-  };
+  useEffect(() => { onLiveModeChange?.(false); }, [onLiveModeChange]);
 
   const pickCategory = (c: CityCategory) => {
     setCategory(c); setCardIdx(0);
@@ -364,536 +319,316 @@ export const MtcDigitalCity: React.FC<DigitalCityProps> = ({
 
   const safeIdx = cards.length ? Math.min(cardIdx, cards.length - 1) : 0;
   const card = cards[safeIdx];
+  const placeLabel = searchQuery.trim() || (card ? card.city : region.place);
+  const minimapUrl = `https://www.google.com/maps?q=${encodeURIComponent(placeLabel)}&z=15&output=embed`;
 
-  /* generator grafik: cyfrowe kraje/miasta/ulice aktualizowane na bieżąco
-     z ruchem awatara (sektor ulicy) i zmianą kraju/miasta/kategorii */
-  const sceneSector = Math.floor(Math.hypot(world.x, world.y) / 260);
-  useEffect(() => {
-    if (!generatorOn || galaxy) return undefined;
-    const req: SceneRequest = {
-      region, city: (card?.city || searchQuery.trim() || 'Olkusz'), sector: sceneSector, category,
-    };
-    let cancelled = false;
-    setSceneLoading(true);
-    const t = window.setTimeout(() => {
-      generateScene(req).then((res) => {
-        if (cancelled) return;
-        setGeneratedScene(res.url);
-        setSceneSource(res.source === 'pollinations' ? 'generator Pollinations' : res.source === 'cache' ? 'generator (cache)' : 'generator proceduralny');
-        setSceneLoading(false);
-      }).catch(() => { if (!cancelled) setSceneLoading(false); });
-    }, 450);
-    return () => { cancelled = true; window.clearTimeout(t); };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [generatorOn, galaxy, region, category, sceneSector, card?.city, searchQuery]);
-
-  useEffect(() => { setWalking(true); const t = setTimeout(() => setWalking(false), 900); return () => clearTimeout(t); }, [pos]);
-  const moveTo = (clientX: number, clientY: number) => {
+  /* ruch awatara: stuknij scenę, awatar idzie, ulica przesuwa się pod nim */
+  const walkTo = (clientX: number, clientY: number) => {
     const el = sceneRef.current; if (!el) return;
     const r = el.getBoundingClientRect();
-    // cel chodzenia: awatar idzie krok po kroku, nie skacze po planszy;
-    // gdy dojdzie do fragmentu sceny, ulica/obiekty przesuwają się względem niego
-    targetRef.current = {
-      x: Math.max(8, Math.min(92, ((clientX - r.left) / r.width) * 100)),
-      y: Math.max(38, Math.min(88, ((clientY - r.top) / r.height) * 100)),
-    };
-  };
-  useEffect(() => {
-    if (!liveMode) return undefined;
-    const id = window.setInterval(() => {
-      const t = targetRef.current;
-      if (!t) return;
-      setPos((p) => {
-        const dx = t.x - p.x; const dy = t.y - p.y;
-        if (Math.hypot(dx, dy) < 1.2) { targetRef.current = null; return p; }
-        const step = 1.1;
-        const mx = Math.max(-step, Math.min(step, dx));
-        const my = Math.max(-step, Math.min(step, dy));
-        if (mx !== 0) setFacing(mx > 0 ? 1 : -1);
-        setWorld((w) => ({ x: w.x + mx * 7, y: w.y + my * 5 }));
-        setPlace((prev) => {
-          const base = prev || origin;
-          return { lat: base.lat - my * 0.00003, lng: base.lng + mx * 0.000045 };
-        });
-        return { x: Math.max(30, Math.min(70, p.x + mx * 0.45)), y: Math.max(48, Math.min(84, p.y + my * 0.45)) };
-      });
-    }, 60);
-    return () => window.clearInterval(id);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [liveMode, origin.lat, origin.lng]);
-  const moveAvatar = (dx: number, dy: number) => {
-    if (dx !== 0) setFacing(dx > 0 ? 1 : -1);
-    // bohater chodzi w środkowym pasie sceny, a ulica/teren przesuwa się pod nim
-    setPos((p) => ({ x: Math.max(30, Math.min(70, p.x + dx * 0.55)), y: Math.max(48, Math.min(84, p.y + dy * 0.55)) }));
-    setWorld((w) => ({ x: w.x + dx * 9, y: w.y + dy * 6 }));
-    // ruch bohatera przesuwa kamerę 360 po ulicach jak w rzeczywistości
-    setPlace((prev) => {
-      const base = prev || origin;
-      return { lat: base.lat - dy * 0.00004, lng: base.lng + dx * 0.00006 };
-    });
-    if (dx !== 0) setHeading((h) => (h + dx * 6 + 360) % 360);
-    pokeBars();
-  };
-  const onKey = (e: React.KeyboardEvent) => {
-    if (!liveMode) return;
-    const k = e.key.toLowerCase();
-    if (['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(k)) e.preventDefault();
-    heldRef.current = {
-      x: k === 'a' || k === 'arrowleft' ? -1 : k === 'd' || k === 'arrowright' ? 1 : heldRef.current.x,
-      y: k === 'w' || k === 'arrowup' ? -1 : k === 's' || k === 'arrowdown' ? 1 : heldRef.current.y,
-    };
-  };
-  const onKeyUp = (e: React.KeyboardEvent) => {
-    const k = e.key.toLowerCase();
-    if (['a', 'd', 'arrowleft', 'arrowright'].includes(k)) heldRef.current.x = 0;
-    if (['w', 's', 'arrowup', 'arrowdown'].includes(k)) heldRef.current.y = 0;
-  };
-  useEffect(() => {
-    if (!liveMode) return undefined;
-    const id = window.setInterval(() => {
-      const h = heldRef.current;
-      if (h.x !== 0 || h.y !== 0) moveAvatar(h.x * 1.6, h.y * 1.6);
-    }, 60);
-    return () => window.clearInterval(id);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [liveMode, origin.lat, origin.lng]);
-  /* fallback dotykowy galaktyki: przeciąganie rozkłada kosmos */
-  const onPointerDown = (e: React.PointerEvent) => { dragRef.current = { x: e.clientX, y: e.clientY }; };
-  const onPointerMove = (e: React.PointerEvent) => {
-    pokeBars();
-    if (!galaxy || !dragRef.current || e.buttons === 0) return;
-    const dx = (e.clientX - dragRef.current.x) / 160;
-    const dy = (e.clientY - dragRef.current.y) / 160;
-    const x = Math.max(-1, Math.min(1, dx));
-    const y = Math.max(-1, Math.min(1, dy));
-    setTilt({ x, y });
-    setSpread(Math.min(1, Math.hypot(x, y)));
+    const tx = Math.max(14, Math.min(86, ((clientX - r.left) / r.width) * 100));
+    const ty = Math.max(58, Math.min(94, ((clientY - r.top) / r.height) * 100));
+    setFacing(tx >= pos.x ? 1 : -1);
+    setWorld((w) => ({ x: w.x + (tx - pos.x) * 1.6, y: w.y + (ty - pos.y) * 1.1 }));
+    setPos({ x: tx, y: ty });
+    setWalking(true);
+    window.setTimeout(() => setWalking(false), 1100);
   };
 
-  const REGIONS = [
-    { id: 'SWIAT', label: '🌐 Świat' }, { id: 'POLSKA', label: '🇵🇱 Polska' },
-    { id: 'NIEMCY', label: '🇩🇪 Niemcy' }, { id: 'HISZPANIA', label: '🇪🇸 Hiszpania' },
-  ];
-  const CATEGORY_ICONS: Record<CityCategory, Array<{ label: string; icon: React.ReactNode; query: string }>> = {
-    ZLECENIA: [
-      { label: 'Kierowca', icon: <Briefcase className="h-4 w-4" />, query: 'kierowca' },
-      { label: 'Budowa', icon: <Hammer className="h-4 w-4" />, query: 'budowa' },
-      { label: 'Remont', icon: <Wrench className="h-4 w-4" />, query: 'remont' },
-      { label: 'Wszystkie', icon: <Search className="h-4 w-4" />, query: '' },
-    ],
-    NOCLEGI: [
-      { label: 'Hostel', icon: <BedDouble className="h-4 w-4" />, query: 'hostel' },
-      { label: 'Klucz', icon: <KeyRound className="h-4 w-4" />, query: '' },
-      { label: 'Wi-Fi', icon: <Wifi className="h-4 w-4" />, query: '' },
-      { label: 'Kawa', icon: <Coffee className="h-4 w-4" />, query: '' },
-    ],
-    KOMUNIKACJA: [
-      { label: 'Bus', icon: <Bus className="h-4 w-4" />, query: 'bus' },
-      { label: 'Pociąg', icon: <TrainFront className="h-4 w-4" />, query: '' },
-      { label: 'Trasa', icon: <Route className="h-4 w-4" />, query: '' },
-      { label: 'Mapa', icon: <MapIcon className="h-4 w-4" />, query: '' },
-    ],
-    ZWIEDZANIE: [
-      { label: 'Rynek', icon: <Landmark className="h-4 w-4" />, query: 'rynek' },
-      { label: 'Foto', icon: <Camera className="h-4 w-4" />, query: '' },
-      { label: 'Kompas', icon: <Compass className="h-4 w-4" />, query: '' },
-      { label: 'Mapa', icon: <MapIcon className="h-4 w-4" />, query: '' },
-    ],
+  const goTravel = (mode: TravelMode) => {
+    setTravel(mode);
+    setWalking(true);
+    window.setTimeout(() => setWalking(false), 1400);
+    if (mode === 'SAMOLOT') {
+      const next = REGIONS[(REGIONS.findIndex((r) => r.id === region.id) + 1) % REGIONS.length];
+      setRegion(next);
+      onSearchChange(next.query);
+      setCardIdx(0);
+      setRadiusKm(100);
+    } else if (mode === 'BUS' || mode === 'AUTO') {
+      setRadiusKm((v) => Math.min(100, v + 20));
+      setWorld((w) => ({ x: w.x + 60, y: w.y }));
+    }
   };
-  const DEMO_PINS = [
-    { label: 'Zlecenie:\nKierowca (240 Zł)', x: 22, y: 20, color: '#22d3ee', cat: 'ZLECENIA' as CityCategory },
-    { label: 'Nocleg:\nHostelik MTC', x: 40, y: 26, color: '#facc15', cat: 'NOCLEGI' as CityCategory },
-    { label: 'Zlecenie:\nBudowa / Remont', x: 56, y: 30, color: '#fb7185', cat: 'ZLECENIA' as CityCategory },
-    { label: 'Transport:\nBus 10km', x: 66, y: 36, color: '#38bdf8', cat: 'KOMUNIKACJA' as CityCategory },
-    { label: 'Zlecenie:\nKierowca (240', x: 84, y: 22, color: '#22d3ee', cat: 'ZLECENIA' as CityCategory },
+
+  const people = [
+    { name: 'MTC_Kamil', note: '💬', x: '24%', y: '76%', coat: '#1d4ed8' },
+    { name: 'Chen_Li', note: 'Hello → Cześć', x: '70%', y: '72%', coat: '#b45309' },
+    { name: 'Elena', note: '📞 Hola → Cześć', x: '85%', y: '82%', coat: '#6d28d9' },
   ];
 
-  const glass = 'border border-cyan-300/25 bg-[#04101f]/70 shadow-[0_10px_34px_rgba(2,8,23,0.55)] backdrop-blur-xl';
-  const barAnim = 'transition-all duration-500 ease-out';
-
-  const searchBlock = (
-    <div className={`rounded-2xl p-2.5 ${glass}`}>
-      <label className="flex items-center gap-2 rounded-xl bg-black/30 px-3 py-2.5">
-        <Search className="h-4 w-4 shrink-0 text-cyan-300" />
-        <input value={searchQuery} onChange={(e) => { onSearchChange(e.target.value); setCardIdx(0); }}
-          placeholder="Wpisz miasto, ulicę, kraj…" aria-label="Przeszukaj oferty lokalnie"
-          className="w-full bg-transparent text-[12.5px] font-semibold text-white placeholder:text-slate-300 outline-none" />
-        {searchQuery && (
-          <button type="button" aria-label="Wyczyść wyszukiwanie" onClick={() => onSearchChange('')}
-            className="cursor-pointer text-slate-200"><X className="h-4 w-4" /></button>
-        )}
-      </label>
-      <div className="mt-2 flex items-center gap-2 text-[11px] font-black text-cyan-100">
-        <span aria-hidden="true">←</span>
-        <input type="range" min={1} max={100} step={1} value={radiusKm} aria-label="Promień przeszukiwania w kilometrach"
-          onChange={(e) => { setRadiusKm(Number(e.target.value)); setCardIdx(0); }} className="flex-1 accent-amber-400" />
-        <span aria-hidden="true">→</span>
-        <span className="min-w-[58px] text-right text-amber-300">{radiusKm >= 100 ? 'cały świat' : `${radiusKm} km`}</span>
-      </div>
-      <div className="mt-1 text-[10px] font-semibold text-slate-200/90">
-        {cards.length} ofert w promieniu · oferty w trakcie rozwoju — „jak będziemy w strefie naborów pracowniczych, na pewno się odezwiemy”
-      </div>
-    </div>
-  );
-
-  const cardBlock = card ? (
-    <article aria-label={`Ogłoszenie ${safeIdx + 1} z ${cards.length}: ${card.title}`} className={`rounded-2xl p-2.5 ${glass}`}>
-      <div className="mb-2 flex items-center justify-between text-[10.5px] font-black tracking-wide text-slate-100">
-        <span>OGŁOSZENIA / OFERTY PRACY</span>
-        <span className="flex items-center gap-1.5">Wizytówka • {safeIdx + 1} / {cards.length}
-          <button type="button" aria-label="Poprzednia oferta" disabled={safeIdx === 0} onClick={() => setCardIdx(Math.max(0, safeIdx - 1))}
-            className="cursor-pointer rounded-full bg-white/10 p-1 disabled:opacity-35"><ChevronLeft className="h-3.5 w-3.5" /></button>
-          <button type="button" aria-label="Następna oferta" disabled={safeIdx >= cards.length - 1} onClick={() => setCardIdx(Math.min(cards.length - 1, safeIdx + 1))}
-            className="cursor-pointer rounded-full bg-white/10 p-1 disabled:opacity-35"><ChevronRight className="h-3.5 w-3.5" /></button>
-        </span>
-      </div>
-      <div className="flex items-center gap-3 rounded-xl bg-black/30 p-2.5">
-        <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-cyan-400/20 text-cyan-200">
-          <Briefcase className="h-5 w-5" />
-        </div>
-        <div className="min-w-0 flex-1">
-          <h3 className="truncate text-[13.5px] font-black text-white">Praca • {card.title}</h3>
-          <div className="truncate text-[11px] font-semibold text-slate-200">
-            {card.city} • do {radiusKm >= 100 ? '∞' : radiusKm} km | {card.subtitle} - {card.priceLabel}
-          </div>
-          <div className="mt-0.5 flex items-center gap-1 text-[10px] font-bold text-amber-300"><Star className="h-3 w-3" /> {card.name}</div>
-        </div>
-        {card.job && (
-          <button type="button" onClick={() => onSelectJob(card.job as JobItem)}
-            className="shrink-0 cursor-pointer rounded-full bg-amber-400 px-3 py-1.5 text-[11px] font-black text-slate-950">Przyjmij</button>
-        )}
-        {liveMode && (
-          <button type="button" onClick={() => { setChatPartner(card.name); setMessengerOpen(true); }}
-            className="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-full bg-cyan-300 px-3 py-1.5 text-[11px] font-black text-slate-950">
-            <Video className="h-3.5 w-3.5" /> Czat
-          </button>
-        )}
-      </div>
-    </article>
-  ) : (
-    <div className={`rounded-2xl p-4 text-center text-[12px] font-bold text-slate-100 ${glass}`}>
-      Brak ofert w promieniu {radiusKm} km dla „{searchQuery}”. Zwiększ promień suwakiem albo wyczyść wyszukiwanie.
-    </div>
-  );
-
-  /* ---------- poza trybem gry: normalny interfejs, bez awatara ---------- */
-  if (!liveMode) {
-    return (
-      <section aria-label="Miasto cyfrowe MTC Work" className="space-y-2">
-        <div className="flex items-center gap-1.5">
-          <MtcNavDrawer {...nav} onCategory={pickCategory} />
-          <button type="button" onClick={() => setLiveMode(true)}
-            className="ml-auto cursor-pointer rounded-full bg-emerald-400 px-3 py-1.5 text-[10.5px] font-black text-slate-950">
-            ● START LIVE 24/7 — tryb gry
-          </button>
-        </div>
-        <div className="flex items-center gap-1 rounded-full bg-slate-900/90 p-1">
-          {CATEGORIES.map((c) => (
-            <button key={c.id} type="button" onClick={() => pickCategory(c.id)} aria-pressed={category === c.id}
-              className={`flex flex-1 items-center justify-center gap-1 whitespace-nowrap rounded-full px-1 py-1.5 text-[11px] font-black cursor-pointer ${category === c.id ? 'bg-cyan-300 text-slate-950' : 'text-slate-200'}`}>
-              {c.icon} {c.label}
-            </button>
-          ))}
-        </div>
-        {searchBlock}
-        {cardBlock}
-        <p className="text-center text-[10.5px] font-bold text-slate-500">
-          Awatar i messenger działają tylko w trybie gry live 24/7.
-        </p>
-      </section>
-    );
-  }
-
-  /* ---------- tryb gry: pełny ekran, bez ram, UI przezroczyste ---------- */
   return (
-    <section aria-label="MTC Work — tryb gry live 24/7" className="fixed inset-0 z-[95] h-[100dvh] w-full overflow-hidden bg-black"
-      onPointerDown={onPointerDown} onPointerMove={onPointerMove} onTouchStart={pokeBars}>
-      {/* scena na cały ekran */}
-      <div ref={sceneRef} tabIndex={0} role="application"
-        aria-label="Scena REAL, tryb gry live. Kliknij lub stuknij, aby przejść w to miejsce, albo użyj klawiszy WASD i strzałek."
-        onClick={(e) => moveTo(e.clientX, e.clientY)} onKeyDown={onKey} onKeyUp={onKeyUp}
-        className="absolute inset-0 overflow-hidden outline-none"
-        style={{ background: galaxy ? '#01030d' : 'linear-gradient(180deg,#0b1e3a 0%,#12294d 34%,#1a3358 52%,#0a1c33 100%)' }}>
-        <SceneLifeStyle />
-        {/* Sceny 1:1 z grafik Mikro: ulica Olkusz Rynek / globus w galaktyce */}
-        {camera360 && !galaxy ? (
-          <iframe key={`${here.lat.toFixed(4)}-${here.lng.toFixed(4)}`} title="Google Street View 360 — kamera live miasta"
-            src={streetViewUrl} className="absolute inset-0 h-full w-full border-0" loading="lazy"
-            referrerPolicy="no-referrer-when-downgrade" allowFullScreen />
-        ) : (
-        <img src={galaxy ? GALAXY_SCENE : (generatorOn && generatedScene ? generatedScene : STREET_SCENE)} alt="" aria-hidden="true" draggable={false}
-          className="absolute inset-0 h-full w-full object-cover"
-          style={{
-            transform: `scale(${1.32 + spread * 0.22}) translate(${tilt.x * -16 - Math.max(-150, Math.min(150, world.x))}px, ${tilt.y * -12 - Math.max(-90, Math.min(90, world.y))}px)`,
-            transition: 'transform .18s linear',
-          }} />
-        )}
-        {galaxy && (
-          <div className="pointer-events-none absolute inset-x-0 top-[13%] z-30 text-center">
-            <div className="text-[10px] font-black uppercase tracking-[0.35em] text-cyan-100/90" style={{ textShadow: '0 0 18px rgba(103,232,249,.9)' }}>
-              Galaktyka MTC · 192 stolice
-            </div>
-            <div className="mt-1 text-[10px] font-bold text-slate-200/85">Ruszaj smartfonem — kosmos rozkłada się z Tobą</div>
+    <section aria-label="MTC Work — cyfrowa podróż 3D"
+      className="rounded-[28px] border border-cyan-300/20 bg-gradient-to-b from-[#0a1a33] via-[#081426] to-[#050d1c] p-2.5 shadow-[0_18px_50px_rgba(2,8,23,0.6)]">
+      <SceneStyle />
+
+      {/* regiony jak na grafice */}
+      <div className="flex items-center gap-1.5 overflow-x-auto pb-2">
+        {REGIONS.map((r) => (
+          <button key={r.id} type="button" aria-pressed={region.id === r.id}
+            onClick={() => { setRegion(r); onSearchChange(r.query); setCardIdx(0); if (r.query) setRadiusKm(100); }}
+            className={`whitespace-nowrap rounded-full px-3.5 py-2 text-[12px] font-black cursor-pointer ${region.id === r.id
+              ? 'border border-cyan-300 bg-cyan-400/25 text-white shadow-[0_0_18px_rgba(34,211,238,0.45)]'
+              : 'border border-cyan-300/20 bg-[#04101f]/80 text-slate-100'}`}>
+            {r.label}
+          </button>
+        ))}
+        <button type="button" aria-label="192 stolice — glob" onClick={nav.onOpenGlobe}
+          className="shrink-0 cursor-pointer rounded-full border border-amber-300/60 bg-black/30 px-3 py-2 text-[12px] font-black text-amber-200">
+          192
+        </button>
+      </div>
+
+      {/* kategorie jak na grafice */}
+      <div className="mb-2 flex items-center gap-1 rounded-full border border-cyan-300/20 bg-[#04101f]/80 p-1">
+        {CATEGORIES.map((c) => (
+          <button key={c.id} type="button" onClick={() => pickCategory(c.id)} aria-pressed={category === c.id}
+            className={`flex flex-1 items-center justify-center gap-1 whitespace-nowrap rounded-full px-1 py-2 text-[11.5px] font-black cursor-pointer ${category === c.id
+              ? 'bg-gradient-to-r from-cyan-300 to-sky-400 text-slate-950 shadow-[0_0_18px_rgba(34,211,238,0.5)]'
+              : 'text-slate-100'}`}>
+            {c.icon} {c.label}
+          </button>
+        ))}
+      </div>
+
+      {/* scena z bocznymi szynami */}
+      <div className="flex items-stretch gap-1.5">
+        <div className="flex w-9 shrink-0 flex-col items-center gap-2 py-1">
+          <div className="flex h-28 w-6 items-end justify-center rounded-full border border-cyan-300/25 bg-black/35 py-1.5"
+            aria-label={`Zoom 3D ${Math.round(zoom * 100)}%`}>
+            <div className="w-1.5 rounded-full bg-gradient-to-t from-amber-400 to-cyan-300"
+              style={{ height: `${Math.max(14, Math.min(100, (zoom - 0.7) / 1.7 * 100))}%` }} />
           </div>
-        )}
-        <div className="absolute inset-0 transition-transform duration-150 ease-linear"
-          style={{
-            transform: `${cameraView === 'gora' ? 'perspective(700px) rotateX(48deg) ' : cameraView === 'bok' ? 'perspective(900px) rotateY(-14deg) ' : ''}scale(${zoom * (cameraView === 'pierwsza' ? 1.45 : cameraView === 'gora' ? 1.18 : 1)}) translate(${tilt.x * -14 - Math.max(-110, Math.min(110, world.x * 0.7))}px, ${tilt.y * -10 - Math.max(-64, Math.min(64, world.y * 0.7))}px)`,
-            transformOrigin: '50% 78%',
-            opacity: galaxy ? 0 : 1, pointerEvents: galaxy ? 'none' : 'auto',
-          }}>
-          {DEMO_PINS.map((pin) => (
-            <button key={pin.label} type="button" aria-label={pin.label.replace('\n', ' ')}
-              onClick={(e) => { e.stopPropagation(); pickCategory(pin.cat); pokeBars(); }}
-              className="absolute z-10 -translate-x-1/2 cursor-pointer text-left"
-              style={{ left: `${pin.x}%`, top: `${pin.y}%` }}>
-              {/* jedna etykieta na pin: napis niesie grafika sceny, nakładka to sama ikona ze światłem */}
-              <span className="relative flex h-7 w-7 items-center justify-center rounded-full bg-black/35 text-[12px] backdrop-blur-sm"
-                style={{ color: pin.color, boxShadow: `inset 0 0 0 2px ${pin.color}, 0 0 16px ${pin.color}` }}>
-                {pin.cat === 'NOCLEGI' ? '🛏' : pin.cat === 'KOMUNIKACJA' ? '🚌' : '💼'}
-                <span aria-hidden="true" className="absolute inset-0 rounded-full" style={{ boxShadow: `inset 0 0 0 2px ${pin.color}`, animation: 'mtcPinPulse 2.2s ease-out infinite' }} />
-              </span>
-            </button>
+          <button type="button" onClick={() => nav.onModule('DAM_PRACE')}
+            className="cursor-pointer rounded-full bg-amber-300 px-2 py-4 text-[12px] font-black text-slate-950 shadow-[0_0_16px_rgba(252,211,77,0.45)] [writing-mode:vertical-rl]">
+            Dam pracę
+          </button>
+        </div>
+
+        <div ref={sceneRef} role="application" tabIndex={0}
+          aria-label="Cyfrowa podróż 3D po krainie MTC Work. Stuknij scenę, aby przejść w to miejsce."
+          onClick={(e) => walkTo(e.clientX, e.clientY)}
+          className="relative aspect-[4/5] min-w-0 flex-1 overflow-hidden rounded-3xl border border-cyan-300/25 outline-none sm:aspect-[16/10]"
+          style={{ background: 'linear-gradient(180deg,#0b1e3a 0%,#12294d 40%,#0a1c33 100%)' }}>
+          <img src={STREET_SCENE} alt="" aria-hidden="true" draggable={false}
+            className="absolute inset-0 h-full w-full object-cover"
+            style={{
+              transform: `scale(${1.18 * zoom}) translate(${Math.max(-70, Math.min(70, -world.x))}px, ${Math.max(-44, Math.min(44, -world.y))}px)`,
+              transition: 'transform 1.1s ease-out',
+            }} />
+          {/* siatka 3D na ulicy */}
+          <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-0 h-[46%] opacity-50"
+            style={{
+              backgroundImage: 'linear-gradient(rgba(103,232,249,.55) 1px,transparent 1px),linear-gradient(90deg,rgba(103,232,249,.55) 1px,transparent 1px)',
+              backgroundSize: '34px 22px',
+              transform: 'perspective(320px) rotateX(58deg)',
+              transformOrigin: '50% 100%',
+              maskImage: 'linear-gradient(180deg,transparent,black 45%)',
+              WebkitMaskImage: 'linear-gradient(180deg,transparent,black 45%)',
+            }} />
+          <div className="absolute left-1/2 top-2 z-30 -translate-x-1/2 whitespace-nowrap rounded-full bg-black/45 px-3 py-1 text-[9.5px] font-black tracking-wide text-cyan-100 backdrop-blur-md">
+            LIVE STREET VIEW • {placeLabel} | Zoom 3D
+          </div>
+          {/* minimapka w scenie, jak na grafice */}
+          <div className="absolute right-2 top-9 z-30 h-16 w-20 overflow-hidden rounded-xl border border-cyan-300/35 shadow-lg" aria-label="Minimapka">
+            <iframe key={minimapUrl} title="Minimapka Google" src={minimapUrl}
+              className="pointer-events-none h-full w-full border-0" loading="lazy" referrerPolicy="no-referrer-when-downgrade" />
+            <span className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 text-[13px]" aria-hidden="true">📍</span>
+          </div>
+
+          {/* samolot, bus i auta — życie jak w rzeczywistości */}
+          <ScenePlane duration={travel === 'SAMOLOT' ? '7s' : '26s'} delay="1s" />
+          <SceneBus top="60%" duration={travel === 'BUS' ? '8s' : '22s'} delay="3s" />
+          <SceneCar top="66%" duration={travel === 'AUTO' ? '6s' : '13s'} delay="0s" body="#1f2937" />
+          <SceneCar top="56%" duration="17s" delay="6s" reverse body="#7f1d1d" />
+          {[12, 38, 63, 88].map((x, i) => (
+            <span key={x} aria-hidden="true" className="pointer-events-none absolute z-[13] h-6 w-6 -translate-x-1/2 rounded-full"
+              style={{
+                left: `${x}%`, top: `${44 + (i % 2) * 4}%`,
+                background: 'radial-gradient(circle,rgba(254,240,180,.95) 0%,rgba(251,191,36,.4) 40%,transparent 72%)',
+                animation: `mtcLampFlicker 2.8s ease-in-out ${i * 0.7}s infinite`,
+              }} />
           ))}
-          {peoplePos.map((person) => (
-            <div key={person.name} className="absolute z-10 -translate-x-1/2 -translate-y-1/2 text-center" style={{ left: `${person.x}%`, top: `${person.y}%` }}>
-              <button type="button" aria-label={`Osoba ${person.name} — rozmowa i dodaj do znajomych`}
-                onClick={(e) => { e.stopPropagation(); setSelectedPerson(selectedPerson === person.name ? null : person.name); pokeBars(); }}
-                className="block h-28 w-16 cursor-pointer rounded-full"
-                style={{ animation: 'mtcPersonGlow 2.6s ease-in-out infinite' }}>
-                <span className="sr-only">{person.name} {person.icon}{friends.includes(person.name) ? ' w znajomych' : ''}</span>
+
+          {/* piny ofert z etykietami, jak na grafice */}
+          {PIN_SPOTS.map((spot, i) => {
+            const c = cards[(safeIdx + i) % Math.max(cards.length, 1)];
+            if (!c) return null;
+            return (
+              <button key={`${spot.x}-${c.id}`} type="button"
+                aria-label={`Oferta: ${c.title}, ${c.city}`}
+                onClick={(e) => { e.stopPropagation(); setCardIdx((safeIdx + i) % cards.length); }}
+                className="absolute z-20 -translate-x-1/2 cursor-pointer text-left"
+                style={{ left: `${spot.x}%`, top: `${spot.y}%` }}>
+                <span className="relative flex items-start gap-1">
+                  <span className="relative mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-black/40 text-[11px] backdrop-blur-sm"
+                    style={{ color: spot.color, boxShadow: `inset 0 0 0 2px ${spot.color}, 0 0 14px ${spot.color}` }}>
+                    {category === 'NOCLEGI' ? '🛏' : category === 'KOMUNIKACJA' ? '🚌' : '💼'}
+                    <span aria-hidden="true" className="absolute inset-0 rounded-full"
+                      style={{ boxShadow: `inset 0 0 0 2px ${spot.color}`, animation: 'mtcPinPulse 2.2s ease-out infinite' }} />
+                  </span>
+                  <span className="max-w-[92px] rounded-lg bg-black/45 px-1.5 py-1 text-[8.5px] font-black leading-tight text-white backdrop-blur-md">
+                    <span className="block truncate">{c.title.split(' — ')[0]}</span>
+                    <span className="block truncate" style={{ color: spot.color }}>{c.city} · {c.priceLabel}</span>
+                  </span>
+                </span>
+                <span aria-hidden="true" className="ml-3 block h-8 w-px" style={{ background: `linear-gradient(180deg,${spot.color},transparent)` }} />
               </button>
-              <span aria-hidden="true" className="pointer-events-none absolute -top-9 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full bg-black/55 px-2 py-0.5 text-[9px] font-black text-cyan-100 backdrop-blur-md">
-                {person.name} {person.icon} {person.name === 'Chen_Li' ? 'Hello → Cześć' : person.name === 'Elena' ? 'Hola → Cześć' : 'Szukam zlecenia'}
-              </span>
-              {selectedPerson === person.name && (
-                <div className="absolute bottom-full left-1/2 z-30 mb-1 w-40 -translate-x-1/2 rounded-2xl bg-black/55 p-2 backdrop-blur-xl" role="menu" aria-label={`Akcje: ${person.name}`}>
-                  <div className="mb-1 text-[10px] font-black text-cyan-100">{person.name}</div>
-                  <button type="button" className="mb-1 flex w-full cursor-pointer items-center gap-1.5 rounded-xl bg-cyan-300 px-2.5 py-1.5 text-[11px] font-black text-slate-950"
-                    onClick={(e) => { e.stopPropagation(); setChatPartner(person.name); setMessengerOpen(true); setSelectedPerson(null); pokeBars(); }}>
-                    <MessageCircle className="h-3.5 w-3.5" /> Rozmowa
-                  </button>
-                  <button type="button" className="flex w-full cursor-pointer items-center gap-1.5 rounded-xl bg-white/15 px-2.5 py-1.5 text-[11px] font-black text-white"
-                    onClick={(e) => { e.stopPropagation(); if (!friends.includes(person.name)) setFriends((f) => [...f, person.name]); setFriendNote(`${person.name} dodany/a do znajomych (demo)`); setSelectedPerson(null); pokeBars(); }}>
-                    <UserPlus className="h-3.5 w-3.5" /> {friends.includes(person.name) ? 'W znajomych ✓' : 'Dodaj do znajomych'}
-                  </button>
-                </div>
-              )}
+            );
+          })}
+
+          {/* ludzie sceny */}
+          {people.map((p) => (
+            <ScenePerson key={p.name} {...p} onTap={() => setSelectedPerson(selectedPerson === p.name ? null : p.name)} />
+          ))}
+          {selectedPerson && (
+            <div className="absolute bottom-[26%] left-1/2 z-40 w-44 -translate-x-1/2 rounded-2xl bg-black/60 p-2 backdrop-blur-xl" role="menu" aria-label={`Akcje: ${selectedPerson}`}>
+              <div className="mb-1 text-[10px] font-black text-cyan-100">{selectedPerson}</div>
+              <button type="button" className="mb-1 flex w-full cursor-pointer items-center gap-1.5 rounded-xl bg-cyan-300 px-2.5 py-1.5 text-[11px] font-black text-slate-950"
+                onClick={(e) => { e.stopPropagation(); setChatPartner(selectedPerson); setSelectedPerson(null); }}>
+                <MessageCircle className="h-3.5 w-3.5" /> Rozmowa
+              </button>
+              <button type="button" className="flex w-full cursor-pointer items-center gap-1.5 rounded-xl bg-white/15 px-2.5 py-1.5 text-[11px] font-black text-white"
+                onClick={(e) => { e.stopPropagation(); if (!friends.includes(selectedPerson)) setFriends((f) => [...f, selectedPerson]); setSelectedPerson(null); }}>
+                <UserPlus className="h-3.5 w-3.5" /> {friends.includes(selectedPerson) ? 'W znajomych ✓' : 'Dodaj do znajomych'}
+              </button>
             </div>
-          ))}
-          {/* postać gracza jak w Simsach: realistyczna, chodzi po scenie między ludźmi */}
-          {cameraView !== 'pierwsza' ? (
-          <div className="absolute z-20 transition-all duration-150 ease-linear"
-            style={{ left: `${pos.x}%`, top: `${pos.y}%`, transform: 'translate(-50%,-100%)' }}>
-            <RealCharacter walking={walking} facing={facing} view={cameraView} scale={(0.62 + ((pos.y - 38) / 50) * 0.75) * (cameraView === 'bok' ? 1.12 : 1)} />
-          </div>
-          ) : (
-          <div aria-hidden="true" className="pointer-events-none absolute left-1/2 top-1/2 z-20 -translate-x-1/2 -translate-y-1/2 text-center">
-            <div className="text-2xl text-cyan-100" style={{ textShadow: '0 0 12px rgba(34,211,238,.9)' }}>＋</div>
-            <div className="mt-10 flex justify-between gap-16 text-3xl opacity-90"><span>🧤</span><span>🧤</span></div>
-          </div>
           )}
-          {/* życie sceny: ruchome pojazdy i migoczące latarnie */}
-          <SceneVehicle top="57%" duration="11s" delay="0s" body="#1f2937" />
-          <SceneVehicle top="63%" duration="14s" delay="4.5s" reverse body="#7f1d1d" />
-          <SceneVehicle top="52%" duration="17s" delay="8s" body="#164e63" />
-          <SceneLamp x="12%" y="47%" delay="0s" />
-          <SceneLamp x="38%" y="42%" delay="0.9s" />
-          <SceneLamp x="63%" y="44%" delay="1.7s" />
-          <SceneLamp x="88%" y="49%" delay="0.4s" />
-        </div>
 
-        <button type="button" aria-label="Poprzednia oferta" onClick={(e) => { e.stopPropagation(); setCardIdx(Math.max(0, safeIdx - 1)); pokeBars(); }}
-          className={`absolute left-2 top-1/2 z-30 -translate-y-1/2 cursor-pointer rounded-full p-2 text-white ${glass} ${barAnim} ${barsVisible ? 'opacity-100' : 'pointer-events-none opacity-0'}`}><ChevronLeft className="h-4 w-4" /></button>
-        <button type="button" aria-label="Następna oferta" onClick={(e) => { e.stopPropagation(); setCardIdx(Math.min(Math.max(cards.length - 1, 0), safeIdx + 1)); pokeBars(); }}
-          className={`absolute right-2 top-1/2 z-30 -translate-y-1/2 cursor-pointer rounded-full p-2 text-white ${glass} ${barAnim} ${barsVisible ? 'opacity-100' : 'pointer-events-none opacity-0'}`}><ChevronRight className="h-4 w-4" /></button>
-      </div>
-
-      {/* funkcje mapy poza mapą, u samej góry — przezroczyste, auto-hide */}
-      <div className={`absolute inset-x-0 top-0 z-40 px-2 pt-[max(env(safe-area-inset-top),8px)] ${barAnim} ${barsVisible ? 'translate-y-0 opacity-100' : 'pointer-events-none -translate-y-full opacity-0'}`}>
-        <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
-          {REGIONS.map((r) => (
-            <button key={r.id} type="button" aria-pressed={region === r.id}
-              onClick={() => { setRegion(r.id); if (r.id === 'SWIAT' || r.id === 'POLSKA') onSearchChange(''); pokeBars(); }}
-              className={`whitespace-nowrap rounded-full px-3.5 py-2 text-[12px] font-black backdrop-blur-xl cursor-pointer ${region === r.id ? 'border border-cyan-300 bg-cyan-400/25 text-white shadow-[0_0_18px_rgba(34,211,238,0.45)]' : 'border border-cyan-300/20 bg-[#04101f]/75 text-slate-100'}`}>
-              {r.label}
-            </button>
-          ))}
-          <span className="shrink-0 rounded-full bg-black/25 px-2.5 py-1.5 text-[11.5px] font-black text-amber-200 backdrop-blur-md">192</span>
-          <span className="ml-auto shrink-0 whitespace-nowrap rounded-full bg-black/25 px-3 py-1.5 text-[10px] font-black tracking-wide text-cyan-100 backdrop-blur-md">
-            LIVE • {card ? card.city : 'Olkusz (Rynek)'} | Zoom 3D
-          </span>
-        </div>
-        <div className="flex items-center gap-1 rounded-full border border-cyan-300/20 bg-[#04101f]/75 p-1 backdrop-blur-xl">
-          {CATEGORIES.map((c) => (
-            <button key={c.id} type="button" onClick={() => { pickCategory(c.id); pokeBars(); }} aria-pressed={category === c.id}
-              className={`flex flex-1 items-center justify-center gap-1 whitespace-nowrap rounded-full px-1 py-2 text-[11.5px] font-black cursor-pointer ${category === c.id ? 'bg-gradient-to-r from-cyan-300 to-sky-400 text-slate-950 shadow-[0_0_18px_rgba(34,211,238,0.5)]' : 'text-slate-100'}`}>
-              {c.icon} {c.label}
-            </button>
-          ))}
-          <div className="flex shrink-0 overflow-hidden rounded-full bg-black/25 backdrop-blur-md">
-            <button type="button" aria-label="Przybliż" onClick={() => { setZoom((z) => Math.min(2.4, +(z + 0.15).toFixed(2))); pokeBars(); }}
-              className="cursor-pointer px-2.5 py-1 text-base font-black text-white">+</button>
-            <button type="button" aria-label="Oddal" onClick={() => { setZoom((z) => Math.max(0.7, +(z - 0.15).toFixed(2))); pokeBars(); }}
-              className="cursor-pointer px-2.5 py-1 text-base font-black text-white">−</button>
+          {/* awatar od tyłu + START LIVE */}
+          <div className="absolute z-[22] transition-all duration-1000 ease-out"
+            style={{ left: `${pos.x}%`, top: `${pos.y}%`, transform: 'translate(-50%,-100%)' }}>
+            <div className="mb-1 -translate-x-1/4 whitespace-nowrap rounded-xl bg-black/50 px-2 py-1 text-center backdrop-blur-md">
+              <span className="block text-[8px] font-black tracking-widest text-emerald-300">START LIVE • AWATAR</span>
+              <span className="block text-[9.5px] font-black text-white">[PL ⇄ CN] Rozmowa na żywo</span>
+            </div>
+            <Avatar walking={walking} facing={facing} />
           </div>
+
+          <button type="button" aria-label="Poprzednia oferta"
+            onClick={(e) => { e.stopPropagation(); setCardIdx(Math.max(0, safeIdx - 1)); }}
+            className="absolute left-1.5 top-1/2 z-30 -translate-y-1/2 cursor-pointer rounded-full bg-black/40 p-1.5 text-white backdrop-blur-md">
+            <ChevronLeft className="h-4 w-4" />
+          </button>
+          <button type="button" aria-label="Następna oferta"
+            onClick={(e) => { e.stopPropagation(); setCardIdx(Math.min(Math.max(cards.length - 1, 0), safeIdx + 1)); }}
+            className="absolute right-1.5 top-1/2 z-30 -translate-y-1/2 cursor-pointer rounded-full bg-black/40 p-1.5 text-white backdrop-blur-md">
+            <ChevronRight className="h-4 w-4" />
+          </button>
         </div>
-        <div className="mt-1.5 flex items-center gap-1.5" aria-label={`Ikony kategorii ${category}`}>
-          {CATEGORY_ICONS[category].map((item) => (
-            <button key={item.label} type="button" onClick={() => { onSearchChange(item.query); setCardIdx(0); pokeBars(); }}
-              className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-cyan-300/20 bg-[#04101f]/75 px-2.5 py-1.5 text-[10.5px] font-black text-cyan-100 backdrop-blur-xl">
-              {item.icon} {item.label}
+
+        <div className="flex w-9 shrink-0 flex-col items-center gap-2 py-1">
+          <div className="overflow-hidden rounded-full border border-cyan-300/25 bg-black/35">
+            <button type="button" aria-label="Przybliż" onClick={() => setZoom((z) => Math.min(2.2, +(z + 0.15).toFixed(2)))}
+              className="block cursor-pointer px-2.5 py-1 text-base font-black text-white">+</button>
+            <button type="button" aria-label="Oddal" onClick={() => setZoom((z) => Math.max(0.7, +(z - 0.15).toFixed(2)))}
+              className="block cursor-pointer px-2.5 py-1 text-base font-black text-white">−</button>
+          </div>
+          <button type="button" aria-label="Mój awatar" onClick={() => { setPos({ x: 50, y: 88 }); setWorld({ x: 0, y: 0 }); }}
+            className="cursor-pointer rounded-full border border-cyan-300/25 bg-black/35 p-2 text-cyan-100">
+            <PersonStanding className="h-4 w-4" />
+          </button>
+          <button type="button" onClick={() => nav.onModule('SZUKAM_ZAJECIA')}
+            className="cursor-pointer rounded-full border border-cyan-300/25 bg-black/35 px-2 py-4 text-[12px] font-black text-white [writing-mode:vertical-rl]">
+            Szukam
+          </button>
+        </div>
+      </div>
+
+      {/* podróż po świecie: pieszo / auto / bus / samolot */}
+      <div className="mt-2 flex items-center gap-1.5" aria-label="Sposób podróży po krainie MTC Work">
+        {TRAVEL.map((t) => (
+          <button key={t.id} type="button" aria-pressed={travel === t.id} onClick={() => goTravel(t.id)}
+            className={`flex flex-1 items-center justify-center gap-1 whitespace-nowrap rounded-full px-1 py-2 text-[11px] font-black cursor-pointer ${travel === t.id
+              ? 'bg-gradient-to-r from-amber-300 to-yellow-400 text-slate-950 shadow-[0_0_16px_rgba(252,211,77,0.45)]'
+              : 'border border-cyan-300/20 bg-[#04101f]/80 text-slate-100'}`}>
+            {t.icon} {t.label}
+          </button>
+        ))}
+        <MtcNavDrawer {...nav} onCategory={pickCategory} />
+      </div>
+
+      {/* wyszukiwarka + promień, jak na grafice */}
+      <div className="mt-2 rounded-2xl border border-cyan-300/20 bg-[#04101f]/80 p-2.5">
+        <label className="flex items-center gap-2 rounded-xl bg-black/35 px-3 py-2.5">
+          <Search className="h-4 w-4 shrink-0 text-cyan-300" />
+          <input value={searchQuery} onChange={(e) => { onSearchChange(e.target.value); setCardIdx(0); }}
+            placeholder="Wpisz miasto, ulicę, kraj…" aria-label="Przeszukaj oferty lokalnie"
+            className="w-full bg-transparent text-[12.5px] font-semibold text-white placeholder:text-slate-300 outline-none" />
+          {searchQuery && (
+            <button type="button" aria-label="Wyczyść wyszukiwanie" onClick={() => onSearchChange('')}
+              className="cursor-pointer text-slate-200"><X className="h-4 w-4" /></button>
+          )}
+        </label>
+        <div className="mt-2 flex items-center gap-2 text-[11px] font-black text-cyan-100">
+          <span aria-hidden="true">←</span>
+          <input type="range" min={1} max={100} step={1} value={radiusKm} aria-label="Promień przeszukiwania w kilometrach"
+            onChange={(e) => { setRadiusKm(Number(e.target.value)); setCardIdx(0); }} className="flex-1 accent-amber-400" />
+          <span aria-hidden="true">→</span>
+          <span className="min-w-[58px] text-right text-amber-300">{radiusKm >= 100 ? 'cały świat' : `${radiusKm} km`}</span>
+        </div>
+        <div className="mt-1 text-[10px] font-semibold text-slate-200/90">
+          {cards.length} ofert w promieniu · razem {MTC_LISTING_COUNTS.total} ogłoszeń MTC/MMT (Polska {MTC_LISTING_COUNTS.poland} · stolice {MTC_LISTING_COUNTS.capitals} · kurierzy {MTC_LISTING_COUNTS.couriers} · licencje MMT {MTC_LISTING_COUNTS.mmtLicencePins})
+        </div>
+      </div>
+
+      {/* karta ogłoszeń, jak na grafice */}
+      {card ? (
+        <article aria-label={`Ogłoszenie ${safeIdx + 1} z ${cards.length}: ${card.title}`}
+          className="mt-2 rounded-2xl border border-cyan-300/20 bg-[#04101f]/80 p-2.5">
+          <div className="mb-2 flex items-center justify-between text-[10.5px] font-black tracking-wide text-slate-100">
+            <span>OGŁOSZENIA / OFERTY PRACY</span>
+            <span className="flex items-center gap-1.5">Wizytówka • {safeIdx + 1} / {cards.length}
+              <button type="button" aria-label="Poprzednia oferta" disabled={safeIdx === 0} onClick={() => setCardIdx(Math.max(0, safeIdx - 1))}
+                className="cursor-pointer rounded-full bg-white/10 p-1 disabled:opacity-35"><ChevronLeft className="h-3.5 w-3.5" /></button>
+              <button type="button" aria-label="Następna oferta" disabled={safeIdx >= cards.length - 1} onClick={() => setCardIdx(Math.min(cards.length - 1, safeIdx + 1))}
+                className="cursor-pointer rounded-full bg-white/10 p-1 disabled:opacity-35"><ChevronRight className="h-3.5 w-3.5" /></button>
+            </span>
+          </div>
+          <div className="flex items-center gap-3 rounded-xl bg-black/35 p-2.5">
+            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-cyan-400/20 text-cyan-200">
+              <Briefcase className="h-5 w-5" />
+            </div>
+            <div className="min-w-0 flex-1">
+              <h3 className="truncate text-[13.5px] font-black text-white">Praca • {card.title}</h3>
+              <div className="truncate text-[11px] font-semibold text-slate-200">
+                {card.city} • do {radiusKm >= 100 ? '∞' : radiusKm} km | {card.subtitle} - {card.priceLabel}
+              </div>
+              <div className="mt-0.5 flex items-center gap-1 text-[10px] font-bold text-amber-300"><Star className="h-3 w-3" /> {card.name}</div>
+            </div>
+            {card.job && (
+              <button type="button" onClick={() => onSelectJob(card.job as JobItem)}
+                className="shrink-0 cursor-pointer rounded-full bg-amber-400 px-3 py-1.5 text-[11px] font-black text-slate-950">Przyjmij</button>
+            )}
+            <button type="button" onClick={() => { if (card.job) onChatJob(card.job); else setChatPartner(card.name); }}
+              className="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-full bg-cyan-300 px-3 py-1.5 text-[11px] font-black text-slate-950">
+              <Video className="h-3.5 w-3.5" /> Czat
             </button>
-          ))}
-          {friendNote && <span className="truncate rounded-full bg-emerald-400/80 px-2.5 py-1.5 text-[10px] font-black text-slate-950">{friendNote}</span>}
-        </div>
-      </div>
-
-      {/* boczne Dam pracę / Szukam — przezroczyste, auto-hide */}
-      <div className={`absolute left-1 top-[42%] z-40 ${barAnim} ${barsVisible ? 'opacity-100' : 'pointer-events-none opacity-0'}`}>
-        <button type="button" onClick={() => { nav.onModule('DAM_PRACE'); pokeBars(); }}
-          className="cursor-pointer rounded-full bg-amber-300/85 px-2 py-4 text-[12px] font-black text-slate-950 backdrop-blur-md [writing-mode:vertical-rl]">
-          Dam pracę
-        </button>
-      </div>
-      <div className={`absolute right-1 top-[42%] z-40 ${barAnim} ${barsVisible ? 'opacity-100' : 'pointer-events-none opacity-0'}`}>
-        <button type="button" onClick={() => { nav.onModule('SZUKAM_ZAJECIA'); pokeBars(); }}
-          className="cursor-pointer rounded-full bg-black/35 px-2 py-4 text-[12px] font-black text-white backdrop-blur-md [writing-mode:vertical-rl]">
-          Szukam
-        </button>
-      </div>
-
-      {/* karty jak na wideo: 01 / 02 / 03 */}
-      {!galaxy && barsVisible && (
-        <div className="absolute left-2 top-[132px] z-40 flex w-[118px] flex-col gap-1.5" aria-label="Karty MTC Work">
-          <button type="button" onClick={() => { pickCategory('ZLECENIA'); setDrawerOpen(true); pokeBars(); }}
-            className="cursor-pointer rounded-2xl border border-cyan-300/25 bg-[#04101f]/75 px-2.5 py-2 text-left backdrop-blur-xl">
-            <span className="text-[9px] font-black tracking-widest text-amber-300">01</span>
-            <span className="block text-[10.5px] font-black text-white">SZUKAJ ZLECEŃ</span>
-            <span className="block truncate text-[9px] font-bold text-slate-200">{card ? card.title : '776 ogłoszeń MTC'}</span>
-          </button>
-          <button type="button" onClick={() => { pickCategory('ZWIEDZANIE'); pokeBars(); }}
-            className="cursor-pointer rounded-2xl border border-cyan-300/25 bg-[#04101f]/75 px-2.5 py-2 text-left backdrop-blur-xl">
-            <span className="text-[9px] font-black tracking-widest text-amber-300">02</span>
-            <span className="block text-[10.5px] font-black text-white">ODKRYWAJ MIASTO</span>
-            <span className="block truncate text-[9px] font-bold text-slate-200">{card ? card.city : 'Olkusz'} · sektor {sceneSector}</span>
-          </button>
-          <button type="button" onClick={() => { setChatPartner(selectedPerson || 'Chen_Li'); setMessengerOpen(true); pokeBars(); }}
-            className="cursor-pointer rounded-2xl border border-cyan-300/25 bg-[#04101f]/75 px-2.5 py-2 text-left backdrop-blur-xl">
-            <span className="text-[9px] font-black tracking-widest text-amber-300">03</span>
-            <span className="block text-[10.5px] font-black text-white">TŁUMACZENIE LIVE</span>
-            <span className="block text-[9px] font-bold text-slate-200">EN → PL · Hello / Cześć</span>
-          </button>
-          <span className="rounded-full bg-black/45 px-2 py-1 text-center text-[8.5px] font-black text-cyan-100 backdrop-blur-md">
-            {sceneLoading ? 'Generuję scenę…' : sceneSource}
-          </span>
-        </div>
-      )}
-      {/* minimapka u góry: pozycja w realnym świecie */}
-      {!galaxy && (
-        <div className={`absolute right-2 top-[132px] z-40 h-[86px] w-[118px] overflow-hidden rounded-2xl ${glass} ${barAnim} ${barsVisible ? 'opacity-100' : 'pointer-events-none opacity-0'}`}
-          aria-label="Minimapka — Twoja pozycja w realnym świecie">
-          <iframe key={minimapUrl} title="Minimapka Google" src={minimapUrl}
-            className="pointer-events-none h-full w-full border-0" loading="lazy" referrerPolicy="no-referrer-when-downgrade" />
-          <span className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 text-[15px]" aria-hidden="true">📍</span>
-          <span className="absolute bottom-1 left-1 rounded-full bg-black/55 px-1.5 py-0.5 text-[8.5px] font-black text-cyan-100">
-            {searchQuery.trim() || (card ? card.city : 'Olkusz')}
-          </span>
-        </div>
-      )}
-      {/* joystick ruchu bohatera po ulicy 360 */}
-      {!galaxy && (
-        <div className={`absolute bottom-24 left-2 z-40 grid grid-cols-3 gap-1 ${barAnim} ${barsVisible ? 'opacity-100' : 'pointer-events-none opacity-0'}`} aria-label="Ruch awatara">
-          <span />
-          <button type="button" aria-label="Idź w przód (przytrzymaj, aby iść)" onPointerDown={(e) => { e.preventDefault(); heldRef.current = { x: 0, y: -1 }; }} onPointerUp={() => { heldRef.current = { x: 0, y: 0 }; }} onPointerLeave={() => { heldRef.current = { x: 0, y: 0 }; }} className="cursor-pointer rounded-full bg-black/40 px-2.5 py-1.5 text-white backdrop-blur-md">↑</button>
-          <span />
-          <button type="button" aria-label="Idź w lewo (przytrzymaj, aby iść)" onPointerDown={(e) => { e.preventDefault(); heldRef.current = { x: -1, y: 0 }; }} onPointerUp={() => { heldRef.current = { x: 0, y: 0 }; }} onPointerLeave={() => { heldRef.current = { x: 0, y: 0 }; }} className="cursor-pointer rounded-full bg-black/40 px-2.5 py-1.5 text-white backdrop-blur-md">←</button>
-          <button type="button" aria-label="Idź w tył (przytrzymaj, aby iść)" onPointerDown={(e) => { e.preventDefault(); heldRef.current = { x: 0, y: 1 }; }} onPointerUp={() => { heldRef.current = { x: 0, y: 0 }; }} onPointerLeave={() => { heldRef.current = { x: 0, y: 0 }; }} className="cursor-pointer rounded-full bg-black/40 px-2.5 py-1.5 text-white backdrop-blur-md">↓</button>
-          <button type="button" aria-label="Idź w prawo (przytrzymaj, aby iść)" onPointerDown={(e) => { e.preventDefault(); heldRef.current = { x: 1, y: 0 }; }} onPointerUp={() => { heldRef.current = { x: 0, y: 0 }; }} onPointerLeave={() => { heldRef.current = { x: 0, y: 0 }; }} className="cursor-pointer rounded-full bg-black/40 px-2.5 py-1.5 text-white backdrop-blur-md">→</button>
+          </div>
+        </article>
+      ) : (
+        <div className="mt-2 rounded-2xl border border-cyan-300/20 bg-[#04101f]/80 p-4 text-center text-[12px] font-bold text-slate-100">
+          Brak ofert w promieniu {radiusKm} km dla „{searchQuery}”. Zwiększ promień suwakiem, poleć samolotem albo wyczyść wyszukiwanie.
         </div>
       )}
 
-      {panel === 'sklep' && <MtcShopPanel onClose={() => setPanel(null)} />}
-      {panel === 'siec' && (
-        <MtcNetworkPanel onClose={() => setPanel(null)}
-          onPickPlace={(q) => { onSearchChange(q); setCardIdx(0); setPanel(null); setDrawerOpen(true); pokeBars(); }}
-          onMessage={(partner) => { setChatPartner(partner); setMessengerOpen(true); setPanel(null); pokeBars(); }} />
-      )}
-
-      {/* messenger nad dolnym paskiem */}
-      {messengerOpen && (
-        <div className="absolute inset-x-2 bottom-24 z-50 rounded-2xl bg-black/45 p-2.5 backdrop-blur-xl" aria-label={`Czat z rozmówcą ${chatPartner || "MTC"}`}>
+      {/* messenger po kliknięciu człowieka sceny */}
+      {chatPartner && (
+        <div className="mt-2 rounded-2xl border border-cyan-300/20 bg-black/45 p-2.5" aria-label={`Czat z rozmówcą ${chatPartner}`}>
           <div className="mb-1.5 flex items-center justify-between text-[10.5px] font-black text-cyan-100">
-            <span>Rozmowa: {chatPartner || 'MTC'} · [PL ⇄ CN] translator · demo</span>
-            <button type="button" aria-label="Zamknij messenger" onClick={() => setMessengerOpen(false)} className="cursor-pointer text-slate-200"><X className="h-4 w-4" /></button>
+            <span>Rozmowa: {chatPartner} · [PL ⇄ CN] translator · demo</span>
+            <button type="button" aria-label="Zamknij messenger" onClick={() => setChatPartner(null)} className="cursor-pointer text-slate-200"><X className="h-4 w-4" /></button>
           </div>
           <div className="max-h-28 space-y-1 overflow-y-auto text-[11.5px] font-semibold text-slate-100">
-            <p className="rounded-xl bg-white/10 px-2.5 py-1.5">{chatPartner || 'MTC'}: Dzień dobry! (przetłumaczono na PL)</p>
+            <p className="rounded-xl bg-white/10 px-2.5 py-1.5">{chatPartner}: Dzień dobry! (przetłumaczono na PL)</p>
             {messages.map((m, i) => <p key={i} className="ml-auto w-fit rounded-xl bg-cyan-400/25 px-2.5 py-1.5">Ty: {m}</p>)}
           </div>
           <form className="mt-2 flex gap-1.5" onSubmit={(e) => { e.preventDefault(); if (draft.trim()) { setMessages((prev) => [...prev, draft.trim()]); setDraft(''); } }}>
             <input value={draft} onChange={(e) => setDraft(e.target.value)} placeholder="Napisz wiadomość… (demo, lokalnie)"
-              aria-label="Wiadomość messenger live" className="flex-1 rounded-xl bg-white/10 px-3 py-2 text-[12px] font-semibold text-white placeholder:text-slate-300 outline-none" />
+              aria-label="Wiadomość messenger" className="flex-1 rounded-xl bg-white/10 px-3 py-2 text-[12px] font-semibold text-white placeholder:text-slate-300 outline-none" />
             <button type="submit" className="cursor-pointer rounded-xl bg-cyan-300 px-3 py-2 text-[11px] font-black text-slate-950">Wyślij</button>
           </form>
         </div>
-      )}
-
-      {/* dolny pasek menu szufladkowy, sam się chowa */}
-      <div className={`absolute inset-x-0 bottom-0 z-40 px-2 pb-[max(env(safe-area-inset-bottom),8px)] ${barAnim} ${barsVisible ? 'translate-y-0 opacity-100' : 'pointer-events-none translate-y-[130%] opacity-0'}`}>
-        {drawerOpen && (
-          <div className="mb-2 max-h-[52dvh] space-y-2 overflow-y-auto">
-            {searchBlock}
-            {cardBlock}
-            {motionNote && galaxy && (
-              <p className="rounded-2xl bg-black/35 px-3 py-2 text-center text-[11px] font-bold text-cyan-100 backdrop-blur-md">{motionNote}</p>
-            )}
-          </div>
-        )}
-        <div className="flex items-center gap-1.5 overflow-x-auto rounded-full bg-black/30 p-1.5 backdrop-blur-xl">
-          <MtcNavDrawer {...nav} onCategory={pickCategory} />
-          <button type="button" aria-expanded={drawerOpen} onClick={() => { setDrawerOpen((v) => !v); pokeBars(); }}
-            className="inline-flex cursor-pointer items-center gap-1 rounded-full bg-white/10 px-3 py-1.5 text-[11px] font-black text-white">
-            {drawerOpen ? <ChevronDown className="h-4 w-4" /> : <ChevronUp className="h-4 w-4" />} Oferty
-          </button>
-          <button type="button" aria-pressed={generatorOn} onClick={() => { setGeneratorOn((v) => !v); setCamera360(false); setGalaxy(false); pokeBars(); }}
-            className={`inline-flex cursor-pointer items-center gap-1 rounded-full px-3 py-1.5 text-[11px] font-black ${generatorOn && !galaxy && !camera360 ? 'bg-amber-300 text-slate-950' : 'bg-white/10 text-white'}`}>
-            Generator
-          </button>
-          <button type="button" aria-pressed={camera360} onClick={() => { setCamera360((v) => !v); setGalaxy(false); pokeBars(); }}
-            className={`inline-flex cursor-pointer items-center gap-1 rounded-full px-3 py-1.5 text-[11px] font-black ${camera360 && !galaxy ? 'bg-cyan-300 text-slate-950' : 'bg-white/10 text-white'}`}>
-            <Camera className="h-4 w-4" /> Kamera 360
-          </button>
-          <button type="button" aria-pressed={galaxy} onClick={toggleGalaxy}
-            className={`inline-flex cursor-pointer items-center gap-1 rounded-full px-3 py-1.5 text-[11px] font-black ${galaxy ? 'bg-violet-400/80 text-slate-950' : 'bg-white/10 text-white'}`}>
-            <Orbit className="h-4 w-4" /> Galaktyka
-          </button>
-          <button type="button" aria-pressed={panel === 'sklep'} onClick={() => { setPanel(panel === 'sklep' ? null : 'sklep'); pokeBars(); }}
-            className={`shrink-0 cursor-pointer rounded-full px-3 py-1.5 text-[11px] font-black ${panel === 'sklep' ? 'bg-amber-300 text-slate-950' : 'bg-white/10 text-white'}`}>
-            🛒 Sklep
-          </button>
-          <button type="button" aria-pressed={panel === 'siec'} onClick={() => { setPanel(panel === 'siec' ? null : 'siec'); pokeBars(); }}
-            className={`shrink-0 cursor-pointer rounded-full px-3 py-1.5 text-[11px] font-black ${panel === 'siec' ? 'bg-amber-300 text-slate-950' : 'bg-white/10 text-white'}`}>
-            🏭 Huby · 192
-          </button>
-          <button type="button" aria-label={`Kamera postaci: ${cameraView}. Kliknij, aby zmienić.`}
-            onClick={() => { setCameraView((v) => v === 'plecy' ? 'bok' : v === 'bok' ? 'gora' : v === 'gora' ? 'pierwsza' : 'plecy'); pokeBars(); }}
-            className="shrink-0 cursor-pointer rounded-full bg-white/10 px-3 py-1.5 text-[11px] font-black text-white">
-            🎥 {cameraView === 'plecy' ? 'Za plecami' : cameraView === 'bok' ? 'Z boku' : cameraView === 'gora' ? 'Z góry' : 'Pierwsza osoba'}
-          </button>
-          <button type="button" onClick={() => { setLiveMode(false); setGalaxy(false); setMessengerOpen(false); setPanel(null); }}
-            className="ml-auto cursor-pointer rounded-full bg-emerald-400/85 px-3 py-1.5 text-[11px] font-black text-slate-950">
-            Wyjdź z gry
-          </button>
-        </div>
-      </div>
-
-      {/* uchwyt, gdy pasek schowany: tap pokazuje menu */}
-      {!barsVisible && (
-        <button type="button" aria-label="Pokaż menu trybu gry" onClick={pokeBars}
-          className="absolute bottom-[max(env(safe-area-inset-bottom),6px)] left-1/2 z-40 h-6 w-28 -translate-x-1/2 cursor-pointer rounded-full bg-white/15 backdrop-blur-md">
-          <span className="mx-auto block h-1 w-12 rounded-full bg-white/70" />
-        </button>
       )}
     </section>
   );
