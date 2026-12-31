@@ -2,12 +2,16 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   BedDouble, Briefcase, Bus, Car, ChevronLeft, ChevronRight, Compass, Globe2,
   Map as MapIcon, Menu, MessageCircle, Navigation, PersonStanding, Plane,
-  Search, Shirt, Star, UserPlus, Video, X,
+  Network, Search, Shirt, ShoppingBag, Star, UserPlus, Video, X,
 } from 'lucide-react';
 import type { AnnouncementModule, JobItem } from '../types/jobs';
 import type { GlobalCatalogEntry, WorldPillar } from '../data/globalCatalog';
 import { STREET_SCENE } from '../data/sceneImages';
 import { MTC_LISTING_COUNTS } from '../data/mtcListings';
+import {
+  MTC_HUB_NETWORK, PlayerCameraSystem, SmartGearShop,
+  type SmartGearItem,
+} from '../lib/mtcPlayerSystems';
 
 /**
  * MTC Work — cyfrowa podróż 3D (grafika Mikro 2026-12-31, 1:1):
@@ -177,7 +181,7 @@ const ScenePlane: React.FC<{ duration: string; delay: string }> = ({ duration, d
 );
 
 /* Awatar od tyłu, normalne proporcje, chodzi między ludźmi sceny */
-const Avatar: React.FC<{ walking: boolean; facing: 1 | -1 }> = ({ walking, facing }) => (
+const Avatar: React.FC<{ walking: boolean; facing: 1 | -1; gear?: SmartGearItem | null }> = ({ walking, facing, gear }) => (
   <div aria-label="Awatar gracza" style={{ width: 64, transform: `scaleX(${facing})`, transformOrigin: '50% 100%' }}>
     <svg width="64" height="142" viewBox="0 0 72 158" role="img"
       style={{ filter: 'drop-shadow(0 12px 14px rgba(0,0,0,.6))', animation: walking ? 'mtcBodyBob .42s ease-in-out infinite' : undefined }}>
@@ -191,8 +195,14 @@ const Avatar: React.FC<{ walking: boolean; facing: 1 | -1 }> = ({ walking, facin
         <path d="M39 150 L54 150 L53 143 L43 143 Q38 143 39 150 Z" fill="#f3f4f6" />
       </g>
       <path d="M22 34 Q36 27 50 34 L48 88 Q36 93 24 88 Z" fill="#155e75" stroke="#0b3542" strokeWidth="1.5" />
-      <rect x="28" y="40" width="16" height="30" rx="6" fill="#92400e" stroke="#78350f" strokeWidth="1.5" />
+      <rect x={gear?.id === 'smart_backpack' ? 24 : 28} y="38" width={gear?.id === 'smart_backpack' ? 24 : 16} height="34" rx="6" fill="#92400e" stroke="#78350f" strokeWidth="1.5" />
       <rect x="31" y="46" width="10" height="12" rx="3" fill="#b45309" />
+      {gear?.id === 'smart_backpack' && (
+        <g>
+          <rect x="27" y="56" width="18" height="9" rx="2" fill="#082f3a" stroke="#22d3ee" strokeWidth="1" />
+          <text x="36" y="63" fontSize="6" fontWeight="900" fill="#67e8f9" textAnchor="middle">HUD</text>
+        </g>
+      )}
       <g style={{ transformOrigin: '23px 40px', animation: walking ? 'mtcArmSwing .42s ease-in-out infinite' : undefined }}>
         <path d="M23 40 L16 74" stroke="#155e75" strokeWidth="9" strokeLinecap="round" />
         <circle cx="15" cy="78" r="4.5" fill="#d9a066" />
@@ -204,6 +214,21 @@ const Avatar: React.FC<{ walking: boolean; facing: 1 | -1 }> = ({ walking, facin
       <rect x="32" y="24" width="8" height="9" rx="3" fill="#d9a066" />
       <circle cx="36" cy="15" r="12" fill="#d9a066" />
       <path d="M24 16 Q22 2 36 2 Q50 2 48 16 Q48 27 42 25 Q36 29 30 25 Q24 27 24 16 Z" fill="#2b2118" />
+      {gear?.id === 'scooter_mk1' && (
+        <g aria-label="Smart Hulajnoga Pro">
+          <path d="M8 152 L58 152" stroke="#22d3ee" strokeWidth="4" strokeLinecap="round" />
+          <path d="M54 152 L58 108 M50 108 L64 108" stroke="#94a3b8" strokeWidth="4" strokeLinecap="round" fill="none" />
+          <circle cx="12" cy="154" r="5" fill="#0b1220" stroke="#67e8f9" strokeWidth="2" />
+          <circle cx="56" cy="154" r="5" fill="#0b1220" stroke="#67e8f9" strokeWidth="2" />
+        </g>
+      )}
+      {gear?.id === 'bike_mk1' && (
+        <g aria-label="E-Rower Miejski">
+          <circle cx="16" cy="146" r="11" fill="none" stroke="#67e8f9" strokeWidth="3" />
+          <circle cx="56" cy="146" r="11" fill="none" stroke="#67e8f9" strokeWidth="3" />
+          <path d="M16 146 L34 122 L56 146 L36 146 L28 122 M34 122 L52 120 M52 120 L56 146" stroke="#e2e8f0" strokeWidth="3" fill="none" strokeLinecap="round" />
+        </g>
+      )}
     </svg>
   </div>
 );
@@ -266,7 +291,15 @@ export const MtcDigitalCity: React.FC<DigitalCityProps> = ({
   const [travel, setTravel] = useState<TravelMode>('PIESZO');
   const [radiusKm, setRadiusKm] = useState(10);
   const [cardIdx, setCardIdx] = useState(0);
-  const [zoom, setZoom] = useState(1);
+  const cameraRef = useRef<PlayerCameraSystem | null>(null);
+  if (!cameraRef.current) cameraRef.current = new PlayerCameraSystem();
+  const camera = cameraRef.current;
+  const [zoom, setZoom] = useState(camera.zoom);
+  const [camDistance, setCamDistance] = useState(camera.distance);
+  const shopRef = useRef<SmartGearShop | null>(null);
+  if (!shopRef.current) shopRef.current = new SmartGearShop();
+  const [gear, setGear] = useState<SmartGearItem | null>(null);
+  const [panel, setPanel] = useState<'SKLEP' | 'HUBY' | null>(null);
   const [pos, setPos] = useState({ x: 50, y: 88 });
   const [walking, setWalking] = useState(false);
   const [facing, setFacing] = useState<1 | -1>(1);
@@ -280,6 +313,24 @@ export const MtcDigitalCity: React.FC<DigitalCityProps> = ({
   const origin = userLocation || { lat: 50.2912, lng: 19.563 }; // Olkusz
 
   useEffect(() => { onLiveModeChange?.(false); }, [onLiveModeChange]);
+
+  /* kamera TPP: kółko/pinch na scenie + pętla requestAnimationFrame */
+  useEffect(() => {
+    const el = sceneRef.current;
+    if (!el) return;
+    const detach = camera.attach(el);
+    let raf = 0;
+    const loop = () => {
+      if (camera.update()) {
+        setZoom(camera.zoom);
+        setCamDistance(camera.distance);
+      }
+      raf = requestAnimationFrame(loop);
+    };
+    raf = requestAnimationFrame(loop);
+    return () => { detach(); cancelAnimationFrame(raf); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const pickCategory = (c: CityCategory) => {
     setCategory(c); setCardIdx(0);
@@ -328,11 +379,12 @@ export const MtcDigitalCity: React.FC<DigitalCityProps> = ({
     const r = el.getBoundingClientRect();
     const tx = Math.max(14, Math.min(86, ((clientX - r.left) / r.width) * 100));
     const ty = Math.max(58, Math.min(94, ((clientY - r.top) / r.height) * 100));
+    const speed = shopRef.current?.speedMultiplier ?? 1;
     setFacing(tx >= pos.x ? 1 : -1);
-    setWorld((w) => ({ x: w.x + (tx - pos.x) * 1.6, y: w.y + (ty - pos.y) * 1.1 }));
+    setWorld((w) => ({ x: w.x + (tx - pos.x) * 1.6 * speed, y: w.y + (ty - pos.y) * 1.1 }));
     setPos({ x: tx, y: ty });
     setWalking(true);
-    window.setTimeout(() => setWalking(false), 1100);
+    window.setTimeout(() => setWalking(false), Math.round(1100 / speed));
   };
 
   const goTravel = (mode: TravelMode) => {
@@ -395,9 +447,9 @@ export const MtcDigitalCity: React.FC<DigitalCityProps> = ({
       <div className="flex items-stretch gap-1.5">
         <div className="flex w-9 shrink-0 flex-col items-center gap-2 py-1">
           <div className="flex h-28 w-6 items-end justify-center rounded-full border border-cyan-300/25 bg-black/35 py-1.5"
-            aria-label={`Zoom 3D ${Math.round(zoom * 100)}%`}>
+            aria-label={`Kamera TPP, odległość ${camDistance.toFixed(1)} m, zoom ${Math.round(zoom * 100)}%`}>
             <div className="w-1.5 rounded-full bg-gradient-to-t from-amber-400 to-cyan-300"
-              style={{ height: `${Math.max(14, Math.min(100, (zoom - 0.7) / 1.7 * 100))}%` }} />
+              style={{ height: `${Math.max(10, camera.railFill * 100)}%` }} />
           </div>
           <button type="button" onClick={() => nav.onModule('DAM_PRACE')}
             className="cursor-pointer rounded-full bg-amber-300 px-2 py-4 text-[12px] font-black text-slate-950 shadow-[0_0_16px_rgba(252,211,77,0.45)] [writing-mode:vertical-rl]">
@@ -414,7 +466,7 @@ export const MtcDigitalCity: React.FC<DigitalCityProps> = ({
             className="absolute inset-0 h-full w-full object-cover"
             style={{
               transform: `scale(${1.18 * zoom}) translate(${Math.max(-70, Math.min(70, -world.x))}px, ${Math.max(-44, Math.min(44, -world.y))}px)`,
-              transition: 'transform 1.1s ease-out',
+              transition: `transform ${Math.round(1100 / (gear?.speedMultiplier ?? 1))}ms ease-out`,
             }} />
           {/* siatka 3D na ulicy */}
           <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-0 h-[46%] opacity-50"
@@ -427,7 +479,7 @@ export const MtcDigitalCity: React.FC<DigitalCityProps> = ({
               WebkitMaskImage: 'linear-gradient(180deg,transparent,black 45%)',
             }} />
           <div className="absolute left-1/2 top-2 z-30 -translate-x-1/2 whitespace-nowrap rounded-full bg-black/45 px-3 py-1 text-[9.5px] font-black tracking-wide text-cyan-100 backdrop-blur-md">
-            LIVE STREET VIEW • {placeLabel} | Zoom 3D
+            LIVE STREET VIEW • {placeLabel} | Kamera TPP {camDistance.toFixed(1)} m
           </div>
           {/* minimapka w scenie, jak na grafice */}
           <div className="absolute right-2 top-9 z-30 h-16 w-20 overflow-hidden rounded-xl border border-cyan-300/35 shadow-lg" aria-label="Minimapka">
@@ -502,7 +554,7 @@ export const MtcDigitalCity: React.FC<DigitalCityProps> = ({
               <span className="block text-[8px] font-black tracking-widest text-emerald-300">START LIVE • AWATAR</span>
               <span className="block text-[9.5px] font-black text-white">[PL ⇄ CN] Rozmowa na żywo</span>
             </div>
-            <Avatar walking={walking} facing={facing} />
+            <Avatar walking={walking} facing={facing} gear={gear} />
           </div>
 
           <button type="button" aria-label="Poprzednia oferta"
@@ -519,9 +571,9 @@ export const MtcDigitalCity: React.FC<DigitalCityProps> = ({
 
         <div className="flex w-9 shrink-0 flex-col items-center gap-2 py-1">
           <div className="overflow-hidden rounded-full border border-cyan-300/25 bg-black/35">
-            <button type="button" aria-label="Przybliż" onClick={() => setZoom((z) => Math.min(2.2, +(z + 0.15).toFixed(2)))}
+            <button type="button" aria-label="Kamera bliżej awatara" onClick={() => camera.zoomIn()}
               className="block cursor-pointer px-2.5 py-1 text-base font-black text-white">+</button>
-            <button type="button" aria-label="Oddal" onClick={() => setZoom((z) => Math.max(0.7, +(z - 0.15).toFixed(2)))}
+            <button type="button" aria-label="Kamera dalej, widok taktyczny" onClick={() => camera.zoomOut()}
               className="block cursor-pointer px-2.5 py-1 text-base font-black text-white">−</button>
           </div>
           <button type="button" aria-label="Mój awatar" onClick={() => { setPos({ x: 50, y: 88 }); setWorld({ x: 0, y: 0 }); }}
@@ -547,6 +599,72 @@ export const MtcDigitalCity: React.FC<DigitalCityProps> = ({
         ))}
         <MtcNavDrawer {...nav} onCategory={pickCategory} />
       </div>
+
+      {/* sklep smart-sprzętu + sieć hubów 50/192 */}
+      <div className="mt-2 flex items-center gap-1.5">
+        <button type="button" aria-expanded={panel === 'SKLEP'}
+          onClick={() => setPanel(panel === 'SKLEP' ? null : 'SKLEP')}
+          className={`flex flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-2 py-2 text-[11px] font-black cursor-pointer ${panel === 'SKLEP'
+            ? 'bg-gradient-to-r from-fuchsia-300 to-pink-400 text-slate-950'
+            : 'border border-fuchsia-300/30 bg-[#04101f]/80 text-slate-100'}`}>
+          <ShoppingBag className="h-3.5 w-3.5" /> Sklep smart-sprzętu{gear ? ` · ${gear.icon} ×${gear.speedMultiplier}` : ''}
+        </button>
+        <button type="button" aria-expanded={panel === 'HUBY'}
+          onClick={() => setPanel(panel === 'HUBY' ? null : 'HUBY')}
+          className={`flex flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-2 py-2 text-[11px] font-black cursor-pointer ${panel === 'HUBY'
+            ? 'bg-gradient-to-r from-emerald-300 to-teal-400 text-slate-950'
+            : 'border border-emerald-300/30 bg-[#04101f]/80 text-slate-100'}`}>
+          <Network className="h-3.5 w-3.5" /> Huby {MTC_HUB_NETWORK.counts.polandHubs} PL · {MTC_HUB_NETWORK.counts.worldCapitals} stolic
+        </button>
+      </div>
+      {panel === 'SKLEP' && (
+        <div className="mt-2 grid grid-cols-3 gap-1.5" aria-label="Sklep ze smart-sprzętem, ceny demo w punktach MTC">
+          {shopRef.current.inventory.map((item) => {
+            const active = gear?.id === item.id;
+            return (
+              <article key={item.id} className={`rounded-2xl border p-2 ${active ? 'border-fuchsia-300 bg-fuchsia-400/15' : 'border-cyan-300/20 bg-[#04101f]/80'}`}>
+                <div className="text-xl" aria-hidden="true">{item.icon}</div>
+                <h3 className="text-[11px] font-black leading-tight text-white">{item.name}</h3>
+                <p className="mt-0.5 text-[9.5px] font-semibold leading-snug text-slate-300">{item.desc}</p>
+                <p className="mt-1 text-[9.5px] font-black text-cyan-200">
+                  prędkość ×{item.speedMultiplier}
+                  {item.battery !== null ? ` · bateria ${item.battery}%` : ''}
+                  {item.capacityBoost ? ` · +${item.capacityBoost} paczek` : ''}
+                </p>
+                <button type="button" aria-pressed={active}
+                  onClick={() => setGear(shopRef.current?.equipItem(active ? null : item.id) ?? null)}
+                  className={`mt-1.5 w-full cursor-pointer rounded-full px-2 py-1.5 text-[10.5px] font-black ${active ? 'bg-white/15 text-white' : 'bg-fuchsia-300 text-slate-950'}`}>
+                  {active ? 'Zdejmij' : `Wyposaż · ${item.cost} pkt demo`}
+                </button>
+              </article>
+            );
+          })}
+        </div>
+      )}
+      {panel === 'HUBY' && (() => {
+        const nearest = MTC_HUB_NETWORK.nearestPolandHub(origin);
+        return (
+          <div className="mt-2 rounded-2xl border border-emerald-300/25 bg-[#04101f]/80 p-2.5" aria-label="Sieć hubów MTC">
+            <div className="text-[11.5px] font-black text-white">
+              {MTC_HUB_NETWORK.counts.polandHubs} hubów w Polsce · {MTC_HUB_NETWORK.counts.polandLocales} lokali (3 na hub) · {MTC_HUB_NETWORK.counts.worldCapitals} stolic świata
+            </div>
+            {nearest && (
+              <p className="mt-1 text-[11px] font-semibold text-slate-200">
+                Najbliższy hub: <b className="text-emerald-300">{nearest.hub.city}</b> ({nearest.hub.hubId}, {nearest.hub.region}) — {nearest.km.toFixed(1)} km.
+                Lokale: {nearest.hub.locales.map((l) => l.city).join(', ') || 'w rozwoju'}.
+              </p>
+            )}
+            <div className="mt-1.5 flex flex-wrap gap-1">
+              {MTC_HUB_NETWORK.servicesPerHub.map((svc) => (
+                <span key={svc.id} className="rounded-full bg-emerald-400/15 px-2 py-1 text-[9.5px] font-black text-emerald-200">{svc.name}</span>
+              ))}
+              <span className="rounded-full bg-amber-400/15 px-2 py-1 text-[9.5px] font-black text-amber-200">
+                Stolice: hub kurierski + licencja MMT, zbieranie zainteresowania
+              </span>
+            </div>
+          </div>
+        );
+      })()}
 
       {/* wyszukiwarka + promień, jak na grafice */}
       <div className="mt-2 rounded-2xl border border-cyan-300/20 bg-[#04101f]/80 p-2.5">
