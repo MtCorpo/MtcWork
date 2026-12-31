@@ -216,6 +216,8 @@ export const MtcDigitalCity: React.FC<DigitalCityProps> = ({
   const [pos, setPos] = useState({ x: 50, y: 68 });
   const [walking, setWalking] = useState(false);
   const [facing, setFacing] = useState<1 | -1>(1);
+  const [world, setWorld] = useState({ x: 0, y: 0 }); // przebyta droga: ulica/mapa przesuwa się z bohaterem
+  const heldRef = useRef({ x: 0, y: 0 });
   const [liveMode, setLiveMode] = useState(true); // tryb gry live 24/7
   const [messengerOpen, setMessengerOpen] = useState(false);
   const [messages, setMessages] = useState<string[]>([]);
@@ -341,6 +343,7 @@ export const MtcDigitalCity: React.FC<DigitalCityProps> = ({
     const el = sceneRef.current; if (!el) return;
     const r = el.getBoundingClientRect();
     setFacing(clientX - r.left > (pos.x / 100) * r.width ? 1 : -1);
+    setWorld((w) => ({ x: w.x + (((clientX - r.left) / r.width) * 100 - pos.x) * 4, y: w.y + (((clientY - r.top) / r.height) * 100 - pos.y) * 3 }));
     setPos({
       x: Math.max(8, Math.min(92, ((clientX - r.left) / r.width) * 100)),
       y: Math.max(38, Math.min(88, ((clientY - r.top) / r.height) * 100)),
@@ -348,7 +351,9 @@ export const MtcDigitalCity: React.FC<DigitalCityProps> = ({
   };
   const moveAvatar = (dx: number, dy: number) => {
     if (dx !== 0) setFacing(dx > 0 ? 1 : -1);
-    setPos((p) => ({ x: Math.max(8, Math.min(92, p.x + dx)), y: Math.max(38, Math.min(88, p.y + dy)) }));
+    // bohater chodzi w środkowym pasie sceny, a ulica/teren przesuwa się pod nim
+    setPos((p) => ({ x: Math.max(30, Math.min(70, p.x + dx * 0.55)), y: Math.max(48, Math.min(84, p.y + dy * 0.55)) }));
+    setWorld((w) => ({ x: w.x + dx * 9, y: w.y + dy * 6 }));
     // ruch bohatera przesuwa kamerę 360 po ulicach jak w rzeczywistości
     setPlace((prev) => {
       const base = prev || origin;
@@ -359,13 +364,27 @@ export const MtcDigitalCity: React.FC<DigitalCityProps> = ({
   };
   const onKey = (e: React.KeyboardEvent) => {
     if (!liveMode) return;
-    const step = 4; const k = e.key.toLowerCase();
+    const k = e.key.toLowerCase();
     if (['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(k)) e.preventDefault();
-    moveAvatar(
-      k === 'a' || k === 'arrowleft' ? -step : k === 'd' || k === 'arrowright' ? step : 0,
-      k === 'w' || k === 'arrowup' ? -step : k === 's' || k === 'arrowdown' ? step : 0,
-    );
+    heldRef.current = {
+      x: k === 'a' || k === 'arrowleft' ? -1 : k === 'd' || k === 'arrowright' ? 1 : heldRef.current.x,
+      y: k === 'w' || k === 'arrowup' ? -1 : k === 's' || k === 'arrowdown' ? 1 : heldRef.current.y,
+    };
   };
+  const onKeyUp = (e: React.KeyboardEvent) => {
+    const k = e.key.toLowerCase();
+    if (['a', 'd', 'arrowleft', 'arrowright'].includes(k)) heldRef.current.x = 0;
+    if (['w', 's', 'arrowup', 'arrowdown'].includes(k)) heldRef.current.y = 0;
+  };
+  useEffect(() => {
+    if (!liveMode) return undefined;
+    const id = window.setInterval(() => {
+      const h = heldRef.current;
+      if (h.x !== 0 || h.y !== 0) moveAvatar(h.x * 1.6, h.y * 1.6);
+    }, 60);
+    return () => window.clearInterval(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [liveMode, origin.lat, origin.lng]);
   /* fallback dotykowy galaktyki: przeciąganie rozkłada kosmos */
   const onPointerDown = (e: React.PointerEvent) => { dragRef.current = { x: e.clientX, y: e.clientY }; };
   const onPointerMove = (e: React.PointerEvent) => {
@@ -520,7 +539,7 @@ export const MtcDigitalCity: React.FC<DigitalCityProps> = ({
       {/* scena na cały ekran */}
       <div ref={sceneRef} tabIndex={0} role="application"
         aria-label="Scena REAL, tryb gry live. Kliknij lub stuknij, aby przejść w to miejsce, albo użyj klawiszy WASD i strzałek."
-        onClick={(e) => moveTo(e.clientX, e.clientY)} onKeyDown={onKey}
+        onClick={(e) => moveTo(e.clientX, e.clientY)} onKeyDown={onKey} onKeyUp={onKeyUp}
         className="absolute inset-0 overflow-hidden outline-none"
         style={{ background: galaxy ? '#01030d' : 'linear-gradient(180deg,#0b1e3a 0%,#12294d 34%,#1a3358 52%,#0a1c33 100%)' }}>
         <SceneLifeStyle />
@@ -533,8 +552,8 @@ export const MtcDigitalCity: React.FC<DigitalCityProps> = ({
         <img src={galaxy ? GALAXY_SCENE : STREET_SCENE} alt="" aria-hidden="true" draggable={false}
           className="absolute inset-0 h-full w-full object-cover"
           style={{
-            transform: `scale(${1.14 + spread * 0.22}) translate(${tilt.x * -16 + (50 - pos.x) * 0.9}px, ${tilt.y * -12 + (68 - pos.y) * 0.55}px)`,
-            transition: 'transform .8s ease-out',
+            transform: `scale(${1.32 + spread * 0.22}) translate(${tilt.x * -16 - Math.max(-150, Math.min(150, world.x))}px, ${tilt.y * -12 - Math.max(-90, Math.min(90, world.y))}px)`,
+            transition: 'transform .18s linear',
           }} />
         )}
         {galaxy && (
@@ -545,9 +564,9 @@ export const MtcDigitalCity: React.FC<DigitalCityProps> = ({
             <div className="mt-1 text-[10px] font-bold text-slate-200/85">Ruszaj smartfonem — kosmos rozkłada się z Tobą</div>
           </div>
         )}
-        <div className="absolute inset-0 transition-transform duration-300"
+        <div className="absolute inset-0 transition-transform duration-150 ease-linear"
           style={{
-            transform: `scale(${zoom}) translate(${tilt.x * -14}px, ${tilt.y * -10}px)`,
+            transform: `scale(${zoom}) translate(${tilt.x * -14 - Math.max(-110, Math.min(110, world.x * 0.7))}px, ${tilt.y * -10 - Math.max(-64, Math.min(64, world.y * 0.7))}px)`,
             transformOrigin: '50% 78%',
             opacity: galaxy ? 0 : 1, pointerEvents: galaxy ? 'none' : 'auto',
           }}>
@@ -588,7 +607,7 @@ export const MtcDigitalCity: React.FC<DigitalCityProps> = ({
             </div>
           ))}
           {/* postać gracza jak w Simsach: realistyczna, chodzi po scenie między ludźmi */}
-          <div className="absolute z-20 transition-all duration-700 ease-out"
+          <div className="absolute z-20 transition-all duration-150 ease-linear"
             style={{ left: `${pos.x}%`, top: `${pos.y}%`, transform: 'translate(-50%,-100%)' }}>
             <RealCharacter walking={walking} facing={facing} scale={0.62 + ((pos.y - 38) / 50) * 0.75} />
           </div>
@@ -678,11 +697,11 @@ export const MtcDigitalCity: React.FC<DigitalCityProps> = ({
       {!galaxy && (
         <div className={`absolute bottom-24 left-2 z-40 grid grid-cols-3 gap-1 ${barAnim} ${barsVisible ? 'opacity-100' : 'pointer-events-none opacity-0'}`} aria-label="Ruch awatara">
           <span />
-          <button type="button" aria-label="Idź w przód" onClick={() => moveAvatar(0, -4)} className="cursor-pointer rounded-full bg-black/40 px-2.5 py-1.5 text-white backdrop-blur-md">↑</button>
+          <button type="button" aria-label="Idź w przód (przytrzymaj, aby iść)" onPointerDown={(e) => { e.preventDefault(); heldRef.current = { x: 0, y: -1 }; }} onPointerUp={() => { heldRef.current = { x: 0, y: 0 }; }} onPointerLeave={() => { heldRef.current = { x: 0, y: 0 }; }} className="cursor-pointer rounded-full bg-black/40 px-2.5 py-1.5 text-white backdrop-blur-md">↑</button>
           <span />
-          <button type="button" aria-label="Idź w lewo" onClick={() => moveAvatar(-4, 0)} className="cursor-pointer rounded-full bg-black/40 px-2.5 py-1.5 text-white backdrop-blur-md">←</button>
-          <button type="button" aria-label="Idź w tył" onClick={() => moveAvatar(0, 4)} className="cursor-pointer rounded-full bg-black/40 px-2.5 py-1.5 text-white backdrop-blur-md">↓</button>
-          <button type="button" aria-label="Idź w prawo" onClick={() => moveAvatar(4, 0)} className="cursor-pointer rounded-full bg-black/40 px-2.5 py-1.5 text-white backdrop-blur-md">→</button>
+          <button type="button" aria-label="Idź w lewo (przytrzymaj, aby iść)" onPointerDown={(e) => { e.preventDefault(); heldRef.current = { x: -1, y: 0 }; }} onPointerUp={() => { heldRef.current = { x: 0, y: 0 }; }} onPointerLeave={() => { heldRef.current = { x: 0, y: 0 }; }} className="cursor-pointer rounded-full bg-black/40 px-2.5 py-1.5 text-white backdrop-blur-md">←</button>
+          <button type="button" aria-label="Idź w tył (przytrzymaj, aby iść)" onPointerDown={(e) => { e.preventDefault(); heldRef.current = { x: 0, y: 1 }; }} onPointerUp={() => { heldRef.current = { x: 0, y: 0 }; }} onPointerLeave={() => { heldRef.current = { x: 0, y: 0 }; }} className="cursor-pointer rounded-full bg-black/40 px-2.5 py-1.5 text-white backdrop-blur-md">↓</button>
+          <button type="button" aria-label="Idź w prawo (przytrzymaj, aby iść)" onPointerDown={(e) => { e.preventDefault(); heldRef.current = { x: 1, y: 0 }; }} onPointerUp={() => { heldRef.current = { x: 0, y: 0 }; }} onPointerLeave={() => { heldRef.current = { x: 0, y: 0 }; }} className="cursor-pointer rounded-full bg-black/40 px-2.5 py-1.5 text-white backdrop-blur-md">→</button>
         </div>
       )}
 
