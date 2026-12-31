@@ -67,7 +67,7 @@ export const MtcNavDrawer: React.FC<NavDrawerProps> = ({
                 className="rounded-full border border-white/15 p-1.5 text-slate-200 cursor-pointer"><X className="h-4 w-4" /></button>
             </div>
             <div className="mb-1 px-1 text-[9px] font-black uppercase tracking-widest text-slate-400">Widok mapy</div>
-            <button type="button" className={item} onClick={go(onOpenGlobe)}><Globe2 className="h-4 w-4 text-cyan-300" /> Glob · 192 stolice „kiedyś zadzwonimy”</button>
+            <button type="button" className={item} onClick={go(onOpenGlobe)}><Globe2 className="h-4 w-4 text-cyan-300" /> Glob · 192 stolice „jak będziemy w strefie naborów pracowniczych, na pewno się odezwiemy”</button>
             <button type="button" className={item} onClick={go(onOpenCity)}><Navigation className="h-4 w-4 text-emerald-300" /> Miasto cyfrowe · ulica z awatarem</button>
             <button type="button" className={item} onClick={go(onOpenGoogleMap)}><MapIcon className="h-4 w-4 text-sky-300" /> Mapa Google / Leaflet OSM</button>
             <div className="mb-1 mt-3 px-1 text-[9px] font-black uppercase tracking-widest text-slate-400">Kategorie ofert</div>
@@ -85,7 +85,7 @@ export const MtcNavDrawer: React.FC<NavDrawerProps> = ({
             <button type="button" className={item} onClick={go(onAvatarShop)}><Shirt className="h-4 w-4 text-fuchsia-300" /> Marketplace awatara Dillo</button>
             <a className={item} href="tel:+48663551361"><MessageCircle className="h-4 w-4 text-emerald-300" /> Kontakt 663 551 361 (PL) · translator</a>
             <p className="mt-3 px-1 text-[10px] leading-snug text-slate-400">
-              Oferty w trakcie rozwoju — „kiedyś zadzwonimy”. Przeszukiwanie działa lokalnie (demo).
+              Oferty w trakcie rozwoju — „jak będziemy w strefie naborów pracowniczych, na pewno się odezwiemy”. Przeszukiwanie działa lokalnie (demo).
             </p>
           </aside>
         </div>
@@ -99,9 +99,6 @@ export const MtcNavDrawer: React.FC<NavDrawerProps> = ({
 const BigAvatar: React.FC<{ walking: boolean }> = ({ walking }) => (
   <div style={{ width: 118, textAlign: 'center', pointerEvents: 'none' }} aria-label="Twój awatar MTC">
     <style>{`@keyframes mtcCityWalk{0%,100%{transform:rotate(18deg)}50%{transform:rotate(-18deg)}}@keyframes mtcCityBob{0%,100%{transform:translateY(0)}50%{transform:translateY(-5px)}}@keyframes mtcCityPulse{0%{transform:scale(.75);opacity:.9}100%{transform:scale(1.6);opacity:0}}`}</style>
-    <div style={{ display: 'inline-block', background: 'rgba(2,8,23,.9)', border: '1px solid #34d399', borderRadius: 12, padding: '3px 8px', color: '#a7f3d0', fontSize: 10, fontWeight: 900, whiteSpace: 'nowrap', boxShadow: '0 4px 14px rgba(2,8,23,.5)' }}>
-      START LIVE · [PL ⇄ CN] Rozmowa na żywo
-    </div>
     <svg width="118" height="132" viewBox="0 0 100 112" role="img"
       style={{ filter: 'drop-shadow(0 10px 12px rgba(2,8,23,.55))', animation: walking ? 'mtcCityBob .45s ease-in-out infinite' : undefined }}>
       <ellipse cx="50" cy="104" rx="26" ry="6" fill="rgba(2,8,23,.5)" />
@@ -157,6 +154,12 @@ export const MtcDigitalCity: React.FC<DigitalCityProps> = ({
   const [cardIdx, setCardIdx] = useState(0);
   const [pos, setPos] = useState({ x: 50, y: 68 });
   const [walking, setWalking] = useState(false);
+  const [liveMode, setLiveMode] = useState(true); // tryb gry live 24/7: tylko tu awatar i messenger
+  const [messengerOpen, setMessengerOpen] = useState(false);
+  const [messages, setMessages] = useState<string[]>([]);
+  const [draft, setDraft] = useState('');
+  const [zoom, setZoom] = useState(1);
+  const [region, setRegion] = useState('SWIAT');
   const sceneRef = useRef<HTMLDivElement | null>(null);
   const origin = userLocation || { lat: 50.2912, lng: 19.563 }; // Olkusz (demo)
 
@@ -211,6 +214,7 @@ export const MtcDigitalCity: React.FC<DigitalCityProps> = ({
     });
   };
   const onKey = (e: React.KeyboardEvent) => {
+    if (!liveMode) return;
     const step = 4; const k = e.key.toLowerCase();
     if (['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(k)) e.preventDefault();
     setPos((p) => ({
@@ -219,147 +223,277 @@ export const MtcDigitalCity: React.FC<DigitalCityProps> = ({
     }));
   };
 
+  const REGIONS = [
+    { id: 'SWIAT', label: '🌐 Świat' }, { id: 'POLSKA', label: '🇵🇱 Polska' },
+    { id: 'NIEMCY', label: '🇩🇪 Niemcy' }, { id: 'HISZPANIA', label: '🇪🇸 Hiszpania' },
+  ];
+  const DEMO_PINS = [
+    { label: 'Zlecenie:\nKierowca (240 Zł)', x: 22, y: 20, color: '#22d3ee', cat: 'ZLECENIA' as CityCategory },
+    { label: 'Nocleg:\nHostelik MTC', x: 40, y: 26, color: '#facc15', cat: 'NOCLEGI' as CityCategory },
+    { label: 'Zlecenie:\nBudowa / Remont', x: 56, y: 30, color: '#fb7185', cat: 'ZLECENIA' as CityCategory },
+    { label: 'Transport:\nBus 10km', x: 66, y: 36, color: '#38bdf8', cat: 'KOMUNIKACJA' as CityCategory },
+    { label: 'Zlecenie:\nKierowca (240', x: 84, y: 22, color: '#22d3ee', cat: 'ZLECENIA' as CityCategory },
+  ];
+  const DEMO_PEOPLE = [
+    { name: 'MTC_Kamil', x: 30, y: 66, shirt: '#334155', icon: '💬' },
+    { name: 'Chen_Li', x: 64, y: 60, shirt: '#9a3412', icon: '💬' },
+    { name: 'Elena', x: 76, y: 68, shirt: '#7e22ce', icon: '📞' },
+  ];
+
   return (
-    <section aria-label="Miasto cyfrowe MTC Work" className="space-y-2">
-      <div className="flex flex-wrap items-center gap-1.5">
-        <MtcNavDrawer {...nav} onCategory={pickCategory} />
+    <section aria-label="Miasto cyfrowe MTC Work — tryb gry live" className="space-y-2 rounded-[28px] border border-cyan-300/20 p-2.5 shadow-[0_16px_44px_rgba(2,8,23,0.55)]"
+      style={{ background: 'linear-gradient(180deg,#0a1c33 0%,#061426 55%,#040d1d 100%)' }}>
+      {/* Regiony 1:1 z grafiką */}
+      <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5">
+        {REGIONS.map((r) => (
+          <button key={r.id} type="button" aria-pressed={region === r.id}
+            onClick={() => { setRegion(r.id); if (r.id === 'SWIAT' || r.id === 'POLSKA') onSearchChange(''); }}
+            className={`whitespace-nowrap rounded-full px-3 py-1.5 text-[11.5px] font-black cursor-pointer ${region === r.id
+              ? 'bg-cyan-400/25 text-cyan-50 ring-1 ring-cyan-300' : 'bg-white/[0.06] text-slate-200 ring-1 ring-white/10'}`}>
+            {r.label}
+          </button>
+        ))}
+        <span className="ml-auto shrink-0 rounded-full px-2.5 py-1.5 text-[11.5px] font-black text-amber-200 ring-1 ring-amber-300/60">192</span>
+      </div>
+      {/* Zakładki 1:1 */}
+      <div className="flex items-center gap-1 rounded-full bg-white/[0.05] p-1 ring-1 ring-white/10">
         {CATEGORIES.map((c) => (
           <button key={c.id} type="button" onClick={() => pickCategory(c.id)} aria-pressed={category === c.id}
-            className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1.5 text-[11px] font-black cursor-pointer ${category === c.id
-              ? 'bg-cyan-400 text-slate-950 shadow' : 'border border-cyan-300/30 bg-slate-950/80 text-cyan-100'}`}>
+            className={`flex flex-1 items-center justify-center gap-1 whitespace-nowrap rounded-full px-1 py-1.5 text-[11px] font-black cursor-pointer ${category === c.id
+              ? 'bg-cyan-300 text-slate-950 shadow' : 'text-slate-200'}`}>
             {c.icon} {c.label}
           </button>
         ))}
       </div>
+      <div className="flex items-center gap-1.5">
+        <MtcNavDrawer {...nav} onCategory={pickCategory} />
+        <button type="button" aria-pressed={liveMode} onClick={() => setLiveMode((v) => !v)}
+          className={`ml-auto rounded-full px-3 py-1.5 text-[10.5px] font-black cursor-pointer ${liveMode
+            ? 'bg-emerald-400 text-slate-950' : 'border border-emerald-300/50 text-emerald-200'}`}>
+          {liveMode ? '● TRYB GRY LIVE 24/7 — awatar i messenger aktywne' : 'START LIVE 24/7'}
+        </button>
+      </div>
 
-      {/* Cyfrowa ulica z jednym awatarem */}
-      <div ref={sceneRef} tabIndex={0} role="application"
-        aria-label="Cyfrowa ulica miasta. Kliknij lub stuknij, aby poruszyć awatarem, albo użyj klawiszy WASD i strzałek."
-        onClick={(e) => moveTo(e.clientX, e.clientY)} onKeyDown={onKey}
-        className="relative h-[420px] overflow-hidden rounded-3xl border border-cyan-300/25 shadow-[0_12px_36px_rgba(2,8,23,0.45)] outline-none focus:ring-2 focus:ring-cyan-300"
-        style={{ background: 'linear-gradient(180deg,#071b35 0%,#0b2a4a 42%,#123a5c 60%,#0a1f38 100%)' }}>
-        <div className="absolute left-1/2 top-2 z-20 -translate-x-1/2 whitespace-nowrap rounded-full border border-cyan-300/30 bg-slate-950/85 px-3 py-1 text-[10px] font-black tracking-wide text-cyan-100">
-          ULICA CYFROWA · {card ? card.city : 'Olkusz (Rynek)'} · Zoom 3D · demo
+      {/* Scena 1:1: cyfrowe miasto 3D + nakładka */}
+      <div className="relative">
+        <div ref={sceneRef} tabIndex={0} role="application"
+          aria-label="Cyfrowe miasto 3D, tryb gry live. Kliknij lub stuknij, aby poruszyć awatarem, albo użyj klawiszy WASD i strzałek."
+          onClick={(e) => { if (liveMode) moveTo(e.clientX, e.clientY); }} onKeyDown={onKey}
+          className="relative h-[520px] overflow-hidden rounded-[26px] border border-cyan-300/30 outline-none focus:ring-2 focus:ring-cyan-300"
+          style={{ background: 'linear-gradient(180deg,#0b1e3a 0%,#12294d 34%,#1a3358 52%,#0a1c33 100%)' }}>
+          <div className="absolute inset-0 transition-transform duration-300" style={{ transform: `scale(${zoom})`, transformOrigin: '50% 78%' }}>
+            {/* kamienice lewa/prawa perspektywa */}
+            {[0, 1, 2, 3, 4].map((i) => (
+              <React.Fragment key={i}>
+                <div className="absolute border border-amber-100/15"
+                  style={{ left: `${i * 6.5}%`, bottom: `${34 + i * 3.4}%`, width: `${15 - i * 1.9}%`, height: `${52 - i * 6.5}%`,
+                    background: `linear-gradient(90deg,#241a12,#57402a ${55 + i * 9}%,#2c3e57)`, transform: 'skewY(3deg)', borderRadius: 4 }}>
+                  <div className="grid grid-cols-2 gap-1 p-1.5">
+                    {Array.from({ length: 10 }).map((_, w) => (
+                      <span key={w} className="block h-2.5 rounded-[2px]" style={{ background: (w + i) % 3 ? 'rgba(254,215,170,.9)' : 'rgba(125,211,252,.45)' }} />
+                    ))}
+                  </div>
+                </div>
+                <div className="absolute border border-amber-100/15"
+                  style={{ right: `${i * 6.5}%`, bottom: `${34 + i * 3.4}%`, width: `${15 - i * 1.9}%`, height: `${52 - i * 6.5}%`,
+                    background: `linear-gradient(270deg,#241a12,#57402a ${55 + i * 9}%,#2c3e57)`, transform: 'skewY(-3deg)', borderRadius: 4 }}>
+                  <div className="grid grid-cols-2 gap-1 p-1.5">
+                    {Array.from({ length: 10 }).map((_, w) => (
+                      <span key={w} className="block h-2.5 rounded-[2px]" style={{ background: (w + i) % 4 ? 'rgba(254,215,170,.9)' : 'rgba(125,211,252,.45)' }} />
+                    ))}
+                  </div>
+                </div>
+              </React.Fragment>
+            ))}
+            {/* latarnie */}
+            {[26, 38, 62, 74].map((x, i) => (
+              <div key={x} className="absolute" style={{ left: `${x}%`, bottom: `${40 + (i % 2) * 7}%` }}>
+                <div className="h-2 w-2 rounded-full bg-amber-200 shadow-[0_0_14px_6px_rgba(251,191,36,0.55)]" />
+                <div className="mx-auto h-10 w-[2px] bg-slate-700" />
+              </div>
+            ))}
+            {/* ulica + siatka cyfrowa */}
+            <div className="absolute inset-x-0 bottom-0 h-[48%]"
+              style={{ background: 'linear-gradient(180deg,#3a2f28,#191411 70%)', clipPath: 'polygon(40% 0,60% 0,100% 100%,0 100%)' }} />
+            <svg className="absolute inset-x-0 bottom-0 h-[48%] w-full" viewBox="0 0 100 48" preserveAspectRatio="none" aria-hidden="true">
+              {[5, 12, 21, 32, 44].map((y) => <line key={y} x1="0" y1={y} x2="100" y2={y} stroke="rgba(103,232,249,.5)" strokeWidth="0.3" />)}
+              {[2, 18, 34, 50, 66, 82, 98].map((x) => <line key={x} x1="50" y1="0" x2={x} y2="48" stroke="rgba(103,232,249,.45)" strokeWidth="0.3" />)}
+              <polyline points="30,40 44,30 50,38 64,28 76,36" fill="none" stroke="rgba(52,211,153,.8)" strokeWidth="0.45" strokeDasharray="1.6 1.2" />
+            </svg>
+            {/* piny ogłoszeń z liniami, jak na grafice */}
+            {DEMO_PINS.map((pin) => (
+              <button key={pin.label} type="button" aria-label={pin.label.replace('\n', ' ')}
+                onClick={(e) => { e.stopPropagation(); pickCategory(pin.cat); }}
+                className="absolute z-10 -translate-x-1/2 cursor-pointer text-left"
+                style={{ left: `${pin.x}%`, top: `${pin.y}%` }}>
+                <span className="flex items-start gap-1">
+                  <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[11px] ring-2"
+                    style={{ background: 'rgba(2,8,23,.9)', color: pin.color, ['--tw-ring-color' as string]: pin.color }}>
+                    {pin.cat === 'NOCLEGI' ? '🛏' : pin.cat === 'KOMUNIKACJA' ? '🚌' : '💼'}
+                  </span>
+                  <span className="whitespace-pre-line text-[9.5px] font-bold leading-tight text-slate-100" style={{ textShadow: '0 1px 4px #000' }}>{pin.label}</span>
+                </span>
+                <span className="mx-auto mt-0.5 block h-16 w-[1.5px]" style={{ background: `linear-gradient(180deg,${pin.color},transparent)` }} />
+                <span className="mx-auto block h-1.5 w-1.5 rounded-full" style={{ background: pin.color }} />
+              </button>
+            ))}
+            {/* demo osoby + messenger: tylko tryb gry live */}
+            {liveMode && DEMO_PEOPLE.map((person) => (
+              <div key={person.name} className="absolute z-10 -translate-x-1/2 text-center" style={{ left: `${person.x}%`, top: `${person.y}%` }}>
+                <div className="mb-0.5 inline-flex items-center gap-1 rounded-full bg-slate-950/85 px-2 py-0.5 text-[9.5px] font-black text-slate-100 ring-1 ring-cyan-300/40">
+                  {person.name} <span aria-hidden="true">{person.icon}</span>
+                </div>
+                <svg width="44" height="62" viewBox="0 0 44 62" role="img" aria-label={`Demo osoba ${person.name}`} className="mx-auto block">
+                  <ellipse cx="22" cy="58" rx="14" ry="3.5" fill="none" stroke="#22d3ee" strokeWidth="2" />
+                  <path d="M22 34 L16 56 M22 34 L28 56" stroke="#1e293b" strokeWidth="6" strokeLinecap="round" />
+                  <path d="M14 16 Q22 12 30 16 L28 36 Q22 39 16 36 Z" fill={person.shirt} />
+                  <circle cx="22" cy="9" r="6.5" fill="#f2c79b" />
+                  <path d="M15.5 8 Q22 1 28.5 8 L28.5 5 Q22 0 15.5 5 Z" fill="#1f2937" />
+                </svg>
+              </div>
+            ))}
+            {liveMode && (
+              <>
+                <div className="absolute z-20 -translate-x-1/2 text-center" style={{ left: '50%', top: '52%' }}>
+                  <div className="rounded-md bg-emerald-500/90 px-2 py-0.5 text-[9px] font-black tracking-wide text-slate-950">START LIVE • AVATAR</div>
+                  <button type="button" onClick={(e) => { e.stopPropagation(); setMessengerOpen((v) => !v); }}
+                    aria-label="Messenger live z translatorem PL CN"
+                    className="mt-1 block cursor-pointer rounded-xl border border-cyan-300/60 bg-slate-950/90 px-3 py-1.5 text-left shadow">
+                    <span className="block text-[10.5px] font-black text-cyan-100">[PL ⇄ CN]</span>
+                    <span className="block text-[10.5px] font-bold text-slate-100">Rozmowa na żywo 🎙</span>
+                    <span className="block text-[10px] tracking-[0.2em] text-cyan-300">▂▅▃▇▅▂▆▃</span>
+                  </button>
+                </div>
+                <div className="absolute z-20 transition-all duration-700 ease-out"
+                  style={{ left: `${pos.x}%`, top: `${pos.y}%`, transform: 'translate(-50%,-100%)' }}>
+                  <BigAvatar walking={walking} />
+                </div>
+              </>
+            )}
+          </div>
+          <div className="absolute left-1/2 top-2 z-30 -translate-x-1/2 whitespace-nowrap rounded-full border border-cyan-300/30 bg-slate-950/85 px-3 py-1 text-[10px] font-black tracking-wide text-cyan-100">
+            LIVE STREET VIEW • {card ? card.city : 'Olkusz (Rynek)'} | Zoom 3D
+          </div>
+          <div className="absolute right-2 top-2 z-30 flex h-11 w-11 items-center justify-center rounded-lg border border-cyan-300/30 bg-slate-900/80 text-cyan-200" aria-hidden="true">
+            <MapIcon className="h-5 w-5" />
+          </div>
+          <button type="button" aria-label="Poprzednia oferta" onClick={(e) => { e.stopPropagation(); setCardIdx(Math.max(0, safeIdx - 1)); }}
+            className="absolute left-2 top-1/2 z-30 -translate-y-1/2 cursor-pointer rounded-full bg-slate-950/70 p-2 text-white ring-1 ring-white/20"><ChevronLeft className="h-4 w-4" /></button>
+          <button type="button" aria-label="Następna oferta" onClick={(e) => { e.stopPropagation(); setCardIdx(Math.min(Math.max(cards.length - 1, 0), safeIdx + 1)); }}
+            className="absolute right-2 top-1/2 z-30 -translate-y-1/2 cursor-pointer rounded-full bg-slate-950/70 p-2 text-white ring-1 ring-white/20"><ChevronRight className="h-4 w-4" /></button>
+          {!liveMode && (
+            <div className="absolute bottom-3 left-1/2 z-30 -translate-x-1/2 whitespace-nowrap rounded-full bg-slate-950/90 px-3 py-1.5 text-[10px] font-black text-emerald-200 ring-1 ring-emerald-300/40">
+              Awatar i messenger działają tylko w trybie gry live 24/7
+            </div>
+          )}
         </div>
-        {/* budynki lewa/prawa perspektywa */}
-        {[0, 1, 2, 3].map((i) => (
-          <React.Fragment key={i}>
-            <div className="absolute rounded-t-md border border-amber-200/20"
-              style={{ left: `${i * 7}%`, bottom: `${30 + i * 4}%`, width: `${13 - i * 1.6}%`, height: `${46 - i * 6}%`,
-                background: `linear-gradient(90deg,#2b2118,#4a3826 ${60 + i * 8}%,#1c2f47)`, transform: 'skewY(4deg)' }}>
-              <div className="grid grid-cols-2 gap-1 p-1.5">
-                {Array.from({ length: 8 }).map((_, w) => (
-                  <span key={w} className="block h-2 rounded-[2px]" style={{ background: (w + i) % 3 ? 'rgba(253,224,171,.85)' : 'rgba(125,211,252,.5)' }} />
-                ))}
-              </div>
-            </div>
-            <div className="absolute rounded-t-md border border-amber-200/20"
-              style={{ right: `${i * 7}%`, bottom: `${30 + i * 4}%`, width: `${13 - i * 1.6}%`, height: `${46 - i * 6}%`,
-                background: `linear-gradient(270deg,#2b2118,#4a3826 ${60 + i * 8}%,#1c2f47)`, transform: 'skewY(-4deg)' }}>
-              <div className="grid grid-cols-2 gap-1 p-1.5">
-                {Array.from({ length: 8 }).map((_, w) => (
-                  <span key={w} className="block h-2 rounded-[2px]" style={{ background: (w + i) % 4 ? 'rgba(253,224,171,.85)' : 'rgba(125,211,252,.5)' }} />
-                ))}
-              </div>
-            </div>
-          </React.Fragment>
-        ))}
-        {/* ulica + siatka cyfrowa */}
-        <div className="absolute inset-x-0 bottom-0 h-[46%]"
-          style={{ background: 'linear-gradient(180deg,#16324f,#081a30)', clipPath: 'polygon(38% 0,62% 0,100% 100%,0 100%)' }} />
-        <svg className="absolute inset-x-0 bottom-0 h-[46%] w-full" viewBox="0 0 100 46" preserveAspectRatio="none" aria-hidden="true">
-          {[6, 14, 24, 36].map((y) => <line key={y} x1="0" y1={y} x2="100" y2={y} stroke="rgba(34,211,238,.45)" strokeWidth="0.35" />)}
-          {[10, 30, 50, 70, 90].map((x) => <line key={x} x1="50" y1="0" x2={x} y2="46" stroke="rgba(34,211,238,.4)" strokeWidth="0.35" />)}
-        </svg>
-        {/* pineski ogłoszeń (lokalne wyniki) */}
-        {cards.slice(0, 6).map((c, i) => (
-          <button key={c.id} type="button" aria-label={`Oferta: ${c.title}, ${c.city}`}
-            onClick={(e) => { e.stopPropagation(); setCardIdx(i); if (c.job) onSelectJob(c.job); }}
-            className="absolute z-10 -translate-x-1/2 cursor-pointer rounded-full border border-cyan-300/70 bg-slate-950/90 px-2 py-0.5 text-[9px] font-black text-cyan-100 shadow"
-            style={{ left: `${18 + (i % 3) * 32}%`, top: `${24 + Math.floor(i / 3) * 16}%` }}>
-            {category === 'NOCLEGI' ? '🛏' : category === 'KOMUNIKACJA' ? '🚌' : '💼'} {c.title.slice(0, 20)}
+        {/* boczne przyciski 1:1 */}
+        <div className="absolute -left-1 top-[38%] z-40 flex flex-col items-center gap-2">
+          <div className="flex h-24 w-6 items-end justify-center rounded-full bg-slate-900/80 pb-2 ring-1 ring-white/15" aria-hidden="true">
+            <div className="h-14 w-1.5 rounded-full bg-gradient-to-t from-amber-400 via-cyan-300 to-slate-600" />
+          </div>
+          <button type="button" onClick={() => nav.onModule('DAM_PRACE')}
+            className="cursor-pointer rounded-full bg-amber-300 px-2 py-4 text-[12px] font-black text-slate-950 shadow [writing-mode:vertical-rl]">
+            Dam pracę
           </button>
-        ))}
-        {/* jeden duży awatar */}
-        <div className="absolute z-20 transition-all duration-700 ease-out"
-          style={{ left: `${pos.x}%`, top: `${pos.y}%`, transform: 'translate(-50%,-100%)' }}>
-          <BigAvatar walking={walking} />
         </div>
-        <div className="absolute bottom-2 left-2 z-20 rounded-full bg-slate-950/85 px-2.5 py-1 text-[9.5px] font-bold text-slate-200">
-          Klik / tap / WASD — awatar chodzi po mieście · START LIVE w budowie
+        <div className="absolute -right-1 top-[38%] z-40 flex flex-col items-center gap-2">
+          <div className="flex flex-col overflow-hidden rounded-full bg-slate-900/85 ring-1 ring-white/15">
+            <button type="button" aria-label="Przybliż" onClick={() => setZoom((z) => Math.min(1.5, +(z + 0.1).toFixed(2)))}
+              className="cursor-pointer px-2.5 py-2 text-lg font-black text-white">+</button>
+            <button type="button" aria-label="Oddal" onClick={() => setZoom((z) => Math.max(1, +(z - 0.1).toFixed(2)))}
+              className="cursor-pointer border-t border-white/10 px-2.5 py-2 text-lg font-black text-white">−</button>
+          </div>
+          <button type="button" aria-label="Tryb gry live" aria-pressed={liveMode} onClick={() => setLiveMode((v) => !v)}
+            className="cursor-pointer rounded-full bg-slate-900/85 p-2.5 text-cyan-200 ring-1 ring-white/15"><Navigation className="h-4 w-4" /></button>
+          <button type="button" onClick={() => nav.onModule('SZUKAM_ZAJECIA')}
+            className="cursor-pointer rounded-full bg-slate-800 px-2 py-4 text-[12px] font-black text-white shadow ring-1 ring-white/15 [writing-mode:vertical-rl]">
+            Szukam
+          </button>
         </div>
       </div>
 
-      {/* Lokalne przeszukiwanie ofert */}
-      <div className="rounded-2xl border border-cyan-300/20 bg-slate-950/90 p-2.5">
-        <label className="flex items-center gap-2 rounded-xl border border-white/10 bg-white/[0.05] px-3 py-2">
+      {/* Messenger: tylko tryb gry live */}
+      {liveMode && messengerOpen && (
+        <div className="rounded-2xl border border-cyan-300/25 bg-slate-950/95 p-2.5" aria-label="Messenger live z translatorem">
+          <div className="mb-1.5 flex items-center justify-between text-[10.5px] font-black text-cyan-100">
+            <span>Messenger live · [PL ⇄ CN] translator · demo</span>
+            <button type="button" aria-label="Zamknij messenger" onClick={() => setMessengerOpen(false)} className="cursor-pointer text-slate-300"><X className="h-4 w-4" /></button>
+          </div>
+          <div className="max-h-28 space-y-1 overflow-y-auto text-[11.5px] font-semibold text-slate-100">
+            <p className="rounded-xl bg-white/[0.06] px-2.5 py-1.5">Chen_Li: 你好！(Cześć! — przetłumaczono na PL)</p>
+            {messages.map((m, i) => <p key={i} className="ml-auto w-fit rounded-xl bg-cyan-400/20 px-2.5 py-1.5">Ty: {m}</p>)}
+          </div>
+          <form className="mt-2 flex gap-1.5" onSubmit={(e) => { e.preventDefault(); if (draft.trim()) { setMessages((prev) => [...prev, draft.trim()]); setDraft(''); } }}>
+            <input value={draft} onChange={(e) => setDraft(e.target.value)} placeholder="Napisz wiadomość… (demo, lokalnie)"
+              aria-label="Wiadomość messenger live" className="flex-1 rounded-xl border border-white/10 bg-white/[0.05] px-3 py-2 text-[12px] font-semibold text-white placeholder:text-slate-400 outline-none" />
+            <button type="submit" className="cursor-pointer rounded-xl bg-cyan-300 px-3 py-2 text-[11px] font-black text-slate-950">Wyślij</button>
+          </form>
+        </div>
+      )}
+
+      {/* Wyszukiwarka + promień 1:1 */}
+      <div className="rounded-2xl border border-white/10 bg-white/[0.04] p-2.5">
+        <label className="flex items-center gap-2 rounded-xl border border-white/10 bg-slate-950/60 px-3 py-2.5">
           <Search className="h-4 w-4 shrink-0 text-cyan-300" />
           <input value={searchQuery} onChange={(e) => { onSearchChange(e.target.value); setCardIdx(0); }}
             placeholder="Wpisz miasto, ulicę, kraj…" aria-label="Przeszukaj oferty lokalnie"
-            className="w-full bg-transparent text-[12px] font-semibold text-white placeholder:text-slate-400 outline-none" />
+            className="w-full bg-transparent text-[12.5px] font-semibold text-white placeholder:text-slate-400 outline-none" />
           {searchQuery && (
             <button type="button" aria-label="Wyczyść wyszukiwanie" onClick={() => onSearchChange('')}
-              className="text-slate-300 cursor-pointer"><X className="h-4 w-4" /></button>
+              className="cursor-pointer text-slate-300"><X className="h-4 w-4" /></button>
           )}
         </label>
         <div className="mt-2 flex items-center gap-2 text-[11px] font-black text-cyan-100">
-          <span>Promień</span>
+          <span aria-hidden="true">←</span>
           <input type="range" min={1} max={100} step={1} value={radiusKm} aria-label="Promień przeszukiwania w kilometrach"
-            onChange={(e) => { setRadiusKm(Number(e.target.value)); setCardIdx(0); }} className="flex-1 accent-cyan-400" />
-          <span className="min-w-[52px] text-right">{radiusKm >= 100 ? 'cały świat' : `${radiusKm} km`}</span>
+            onChange={(e) => { setRadiusKm(Number(e.target.value)); setCardIdx(0); }} className="flex-1 accent-amber-400" />
+          <span aria-hidden="true">→</span>
+          <span className="min-w-[58px] text-right text-amber-300">{radiusKm >= 100 ? 'cały świat' : `${radiusKm} km`}</span>
         </div>
         <div className="mt-1 text-[10px] font-semibold text-slate-400">
-          Przeszukiwanie lokalne (demo, bez backendu) · {cards.length} ofert w promieniu · oferty w trakcie rozwoju — „kiedyś zadzwonimy”
+          {cards.length} ofert w promieniu · oferty w trakcie rozwoju — „jak będziemy w strefie naborów pracowniczych, na pewno się odezwiemy”
         </div>
       </div>
 
-      {/* Karta wizytówki jak na zdjęciu 2 */}
+      {/* Karta ogłoszenia na dole 1:1 */}
       {card ? (
-        <article aria-label={`Wizytówka ${safeIdx + 1} z ${cards.length}: ${card.name}`}
-          className="rounded-3xl border border-slate-200 bg-white p-3 shadow dark:border-slate-700 dark:bg-slate-900">
-          <div className="mb-2 flex items-center justify-between text-[11px] font-black text-slate-500 dark:text-slate-300">
-            <span>Wizytówka · {safeIdx + 1} / {cards.length}</span>
-            <span className="flex gap-1.5">
-              <button type="button" aria-label="Poprzednia oferta" disabled={safeIdx === 0}
-                onClick={() => setCardIdx(Math.max(0, safeIdx - 1))}
-                className="rounded-full border border-slate-300 p-1.5 disabled:opacity-35 cursor-pointer dark:border-slate-600"><ChevronLeft className="h-4 w-4" /></button>
-              <button type="button" aria-label="Następna oferta" disabled={safeIdx >= cards.length - 1}
-                onClick={() => setCardIdx(Math.min(cards.length - 1, safeIdx + 1))}
-                className="rounded-full border border-slate-300 p-1.5 disabled:opacity-35 cursor-pointer dark:border-slate-600"><ChevronRight className="h-4 w-4" /></button>
+        <article aria-label={`Ogłoszenie ${safeIdx + 1} z ${cards.length}: ${card.title}`}
+          className="rounded-2xl border border-white/10 bg-white/[0.04] p-2.5">
+          <div className="mb-2 flex items-center justify-between text-[10.5px] font-black tracking-wide text-slate-300">
+            <span>OGŁOSZENIA / OFERTY PRACY</span>
+            <span className="flex items-center gap-1.5">Wizytówka • {safeIdx + 1} / {cards.length}
+              <button type="button" aria-label="Poprzednia oferta" disabled={safeIdx === 0} onClick={() => setCardIdx(Math.max(0, safeIdx - 1))}
+                className="cursor-pointer rounded-full border border-white/15 p-1 disabled:opacity-35"><ChevronLeft className="h-3.5 w-3.5" /></button>
+              <button type="button" aria-label="Następna oferta" disabled={safeIdx >= cards.length - 1} onClick={() => setCardIdx(Math.min(cards.length - 1, safeIdx + 1))}
+                className="cursor-pointer rounded-full border border-white/15 p-1 disabled:opacity-35"><ChevronRight className="h-3.5 w-3.5" /></button>
             </span>
           </div>
-          <div className="flex items-start gap-3">
-            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-cyan-400 text-lg font-black text-slate-950">
-              {card.name.slice(0, 1).toUpperCase()}
+          <div className="flex items-center gap-3 rounded-xl border border-white/10 bg-slate-950/60 p-2.5">
+            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-cyan-400/20 text-cyan-200">
+              <Briefcase className="h-5 w-5" />
             </div>
             <div className="min-w-0 flex-1">
-              <div className="flex flex-wrap items-center gap-1.5">
-                <h3 className="truncate text-[15px] font-black text-slate-900 dark:text-white">{card.name}</h3>
-                <span className="inline-flex items-center gap-0.5 rounded-full bg-amber-50 px-2 py-0.5 text-[10px] font-black text-amber-700">
-                  <Star className="h-3 w-3" /> Opinie 5.0
-                </span>
+              <h3 className="truncate text-[13.5px] font-black text-white">Praca • {card.title}</h3>
+              <div className="truncate text-[11px] font-semibold text-slate-300">
+                {card.city} • do {radiusKm >= 100 ? '∞' : radiusKm} km | {card.subtitle} - {card.priceLabel}
               </div>
-              <div className="text-[11px] font-semibold text-slate-500 dark:text-slate-300">
-                {card.subtitle} · {card.priceLabel}{card.km != null ? ` · ${card.km < 1 ? '<1' : Math.round(card.km)} km` : ''}
-              </div>
-              <p className="mt-1 text-[13px] font-bold leading-snug text-slate-800 dark:text-slate-100">{card.title}</p>
-              <div className="mt-2 flex flex-wrap items-center gap-1.5">
-                <span className="rounded-full border border-slate-300 px-2.5 py-1 text-[11px] font-bold text-slate-600 dark:border-slate-600 dark:text-slate-200">📍 {card.city}</span>
-                {card.job && (
-                  <button type="button" onClick={() => onSelectJob(card.job as JobItem)}
-                    className="rounded-full bg-amber-400 px-3 py-1.5 text-[11px] font-black text-slate-950 cursor-pointer">Przyjmij</button>
-                )}
-                <button type="button"
-                  onClick={() => (card.job ? onChatJob(card.job) : card.catalog && onChatCatalog(card.catalog))}
-                  className="ml-auto inline-flex items-center gap-1 rounded-full bg-cyan-400 px-3 py-1.5 text-[11px] font-black text-slate-950 cursor-pointer">
-                  <Video className="h-3.5 w-3.5" /> Czat / Wideo
-                </button>
-              </div>
+              <div className="mt-0.5 flex items-center gap-1 text-[10px] font-bold text-amber-300"><Star className="h-3 w-3" /> {card.name}</div>
             </div>
+            {card.job && (
+              <button type="button" onClick={() => onSelectJob(card.job as JobItem)}
+                className="shrink-0 cursor-pointer rounded-full bg-amber-400 px-3 py-1.5 text-[11px] font-black text-slate-950">Przyjmij</button>
+            )}
+            {liveMode && (
+              <button type="button" onClick={() => (card.job ? onChatJob(card.job) : card.catalog && onChatCatalog(card.catalog))}
+                className="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-full bg-cyan-300 px-3 py-1.5 text-[11px] font-black text-slate-950">
+                <Video className="h-3.5 w-3.5" /> Czat
+              </button>
+            )}
           </div>
         </article>
       ) : (
-        <div className="rounded-2xl border border-dashed border-slate-300 p-4 text-center text-[12px] font-bold text-slate-500 dark:border-slate-600 dark:text-slate-300">
+        <div className="rounded-2xl border border-dashed border-white/15 p-4 text-center text-[12px] font-bold text-slate-300">
           Brak ofert w promieniu {radiusKm} km dla „{searchQuery}”. Zwiększ promień suwakiem albo wyczyść wyszukiwanie.
         </div>
       )}

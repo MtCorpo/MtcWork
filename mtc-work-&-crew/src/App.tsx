@@ -49,7 +49,6 @@ import {
   FacebookAutoPublishTarget,
   FacebookPublishedPost,
   GlobalCountryCode,
-  INITIAL_JOBS,
   INITIAL_MTC_OS_AGENTS,
   INITIAL_NOTIFICATIONS,
   INITIAL_REVIEWS,
@@ -76,6 +75,7 @@ import {
   CourierPresence,
 } from './types/jobs';
 import { UI_DICT, haversineDistanceKm } from './lib/i18n';
+import { MTC_LISTINGS, MTC_THANK_YOU, MICROTECHCORPO_URL, isMtcListing, isTenderListing } from './data/mtcListings';
 import {
   auth,
   createJobCompletionInFirestore,
@@ -150,7 +150,6 @@ import {
   type CarouselOfferSlide,
 } from './components/OfferSwipeCarousel';
 import {
-  EXTRA_GLOBAL_GIG_ITEMS,
   GLOBAL_CATALOG_ITEMS,
   WORLD_COUNTRY_OPTIONS,
   catalogItemToChatJob,
@@ -295,7 +294,7 @@ export default function App() {
     }
   }, [smsPremiumEnabled]);
   const [selectedPinJobId, setSelectedPinJobId] = useState<string | null>(null);
-  const [mapViewMode, setMapViewMode] = useState<'GLOBE' | 'MAP' | 'CITY'>('GLOBE');
+  const [mapViewMode, setMapViewMode] = useState<'GLOBE' | 'MAP' | 'CITY'>('CITY');
   const [showAvatarShop, setShowAvatarShop] = useState(false);
   const [showTranslator, setShowTranslator] = useState(false);
   const [activePillar, setActivePillar] = useState<WorldPillar>('ZLECENIA');
@@ -431,12 +430,16 @@ export default function App() {
       const saved = localStorage.getItem(STORAGE_KEYS.JOBS);
       if (saved) {
         const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+        // Tylko ogłoszenia MTC — obce/demo wyłączone (2026-12-31).
+        if (Array.isArray(parsed)) {
+          const mtc = parsed.filter((j) => j && isMtcListing(String(j.id)));
+          if (mtc.length > 0) return mtc;
+        }
       }
     } catch {
       // Ignore storage error
     }
-    return INITIAL_JOBS;
+    return MTC_LISTINGS;
   });
 
   const [chatsByJobId, setChatsByJobId] = useState<Record<string, ChatThread>>(() => {
@@ -685,7 +688,7 @@ export default function App() {
           setJobs((prev) => {
             const byId: Record<string, JobItem> = {};
             for (const item of prev) byId[item.id] = item;
-            for (const item of cloudJobs) byId[item.id] = item;
+            for (const item of cloudJobs) if (isMtcListing(item.id)) byId[item.id] = item;
             return Object.values(byId);
           });
         }
@@ -1447,7 +1450,7 @@ export default function App() {
       setShowAuthModal(false);
       setShowLandingGate(false);
       showToast(
-        `Konto utworzone (${profile.displayName})! Wysłano link weryfikacyjny na e-mail.`
+        `Dziękujemy za założenie konta (${profile.displayName})! Wysłano link weryfikacyjny na e-mail. ${MTC_THANK_YOU}`
       );
     } catch (err) {
       setAuthError(formatEmailAuthErrorPolish(err));
@@ -1822,7 +1825,7 @@ export default function App() {
     });
     setContactModalJob(updatedJob);
     setContactModalNotice(
-      `Zgłoszono przyjęcie zlecenia: ${target.title}. Skontaktuj się z ogłoszeniodawcą.`
+      `Zgłoszono aplikację: ${target.title}. ${MTC_THANK_YOU}`
     );
     showToast(
       target.moduleType === 'SZUKAM_ZAJECIA'
@@ -2782,11 +2785,8 @@ export default function App() {
   );
 
   const moduleJobs = useMemo(() => {
-    const base = jobs.filter((j) => j.moduleType === activeModule);
-    if (activeModule === 'DAM_PRACE') {
-      return [...base, ...EXTRA_GLOBAL_GIG_ITEMS];
-    }
-    return base;
+    // Tylko ogłoszenia MTC; obce/demo (w tym EXTRA_GLOBAL_GIG_ITEMS) wyłączone.
+    return jobs.filter((j) => j.moduleType === activeModule && isMtcListing(j.id));
   }, [jobs, activeModule]);
 
   const mapVisibleJobs = useMemo(() => {
@@ -2806,22 +2806,9 @@ export default function App() {
   }, [moduleJobs, globeCountryFocus, userLocation]);
 
   const filteredCatalogItems = useMemo(() => {
-    if (activePillar === 'ZLECENIA') return [];
-    const q = searchQuery.trim().toLowerCase();
-    return GLOBAL_CATALOG_ITEMS.filter((item) => {
-      if (item.pillar !== activePillar) return false;
-      if (globeCountryFocus !== 'ALL' && item.countryCode !== globeCountryFocus) return false;
-      if (showSavedOnly && !savedGlobalIds.includes(item.id)) return false;
-      if (!q) return true;
-      return (
-        item.title.toLowerCase().includes(q) ||
-        item.city.toLowerCase().includes(q) ||
-        item.hostName.toLowerCase().includes(q) ||
-        item.detailsLine.toLowerCase().includes(q) ||
-        item.amenities.toLowerCase().includes(q)
-      );
-    });
-  }, [activePillar, globeCountryFocus, searchQuery, showSavedOnly, savedGlobalIds]);
+    // Obce ogłoszenia katalogowe wyłączone — zostają tylko ogłoszenia MTC.
+    return [] as typeof GLOBAL_CATALOG_ITEMS;
+  }, []);
 
   const handleOpenCatalogChat = (item: GlobalCatalogEntry) => {
     const tempJob = catalogItemToChatJob(item);
@@ -2830,7 +2817,7 @@ export default function App() {
   };
 
   const damPraceCount = useMemo(
-    () => jobs.filter((j) => j.moduleType === 'DAM_PRACE').length + EXTRA_GLOBAL_GIG_ITEMS.length,
+    () => jobs.filter((j) => j.moduleType === 'DAM_PRACE' && isMtcListing(j.id)).length,
     [jobs]
   );
 
@@ -3782,6 +3769,23 @@ export default function App() {
                             </span>
                           )}
                         </div>
+
+                        {isMtcListing(job.id) && (
+                          <div className="relative z-10 flex flex-wrap items-center gap-1.5 text-[10px] font-bold">
+                            <a href={MICROTECHCORPO_URL} target="_blank" rel="noreferrer" className="text-cyan-600 dark:text-cyan-300 underline">
+                              MicroTechCorpo
+                            </a>
+                            {isTenderListing(job) && (
+                              <button
+                                type="button"
+                                onClick={() => { setContactModalJob(job); setContactModalNotice(`Cyfrowy przetarg MTC: ${job.title}. Złóż zgłoszenie w tym formularzu — nic nie wysyłamy na zewnątrz bez Twojej zgody. ${MTC_THANK_YOU}`); }}
+                                className="bg-emerald-100 dark:bg-emerald-500/20 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-400/40 px-2 py-0.5 rounded-full cursor-pointer"
+                              >
+                                Cyfrowy przetarg
+                              </button>
+                            )}
+                          </div>
+                        )}
 
                         {/* Bottom Action Bar matching reference: compact left buttons + glowing cyan right CTA */}
                         <div className="relative z-10 pt-2 border-t border-slate-100 dark:border-cyan-400/20 flex flex-wrap items-center justify-between gap-1.5">

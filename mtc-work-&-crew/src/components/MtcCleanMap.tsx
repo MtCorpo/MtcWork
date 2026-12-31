@@ -146,7 +146,7 @@ export const MtcCleanMap: React.FC<Props> = ({
   const query = searchQuery.trim().toLowerCase();
   const visiblePins = useMemo(() => {
     // Decyzja Mikro 2026-12-27: na globie/mapie tylko 192 znaczniki stolic
-    // z ofertami w trakcie rozwoju („kiedyś zadzwonimy”), bez innych znaczników.
+    // z ofertami w trakcie rozwoju („jak będziemy w strefie naborów pracowniczych, na pewno się odezwiemy”), bez innych znaczników.
     let pins = MTC_PINS.filter((p) => p.typ === 'stolica');
     if (category !== 'ZLECENIA' && category !== 'ZWIEDZANIE') pins = [];
     if (query) pins = pins.filter((p) => `${p.miasto} ${p.kraj} ${p.nazwa}`.toLowerCase().includes(query));
@@ -203,7 +203,7 @@ export const MtcCleanMap: React.FC<Props> = ({
       marker.bindPopup(
         `<strong>${esc(pin.tytul_ogloszenia)}</strong><br/>${esc(pin.miasto)}, ${esc(pin.kraj)}<br/>` +
         `Role: ${esc(pin.role_poszukiwane.join(', '))}<br/><em>${esc(pin.status)}</em><br/>` +
-        `<strong>📞 Kiedyś zadzwonimy</strong> — oferta w trakcie rozwoju, zostaw wniosek w profilu pracownika (praca dodatkowa, „pracuj kiedy chcesz”). Kontakt przez profil z translatorem, bez obietnic zatrudnienia i stawek.`,
+        `<strong>📞 Jak będziemy w strefie naborów pracowniczych, na pewno się odezwiemy</strong> — oferta w trakcie rozwoju, zostaw wniosek w profilu pracownika (praca dodatkowa, „pracuj kiedy chcesz”). Kontakt przez profil z translatorem, bez obietnic zatrudnienia i stawek.`,
       );
       marker.on('click', () => setSelectedPin(pin));
       marker.addTo(layer);
@@ -231,17 +231,17 @@ export const MtcCleanMap: React.FC<Props> = ({
       `<div style="font-size:${Math.round(size * 0.72)}px;line-height:1.05;filter:drop-shadow(0 8px 10px rgba(2,8,23,.55))">🧍</div>` +
       `<div style="width:${Math.round(size * 0.62)}px;height:12px;margin:-6px auto 0;border:3px solid #34d399;border-radius:9999px;background:rgba(52,211,153,.18)"></div>` +
       `<div style="display:inline-block;margin-top:2px;background:rgba(2,8,23,.85);border:1px solid rgba(34,211,238,.6);border-radius:9999px;padding:1px 8px;color:#e0f2fe;font-size:10px;font-weight:800;white-space:nowrap">${esc(name)}</div></div>`;
-    for (const crew of CREW_DEMO) {
+    if (gameMode) for (const crew of CREW_DEMO) {
       L.marker([avatarPos.lat + crew.dLat, avatarPos.lng + crew.dLng], {
         icon: L.divIcon({ className: 'mtc-crew-icon', html: avatarHtml(crew.name, false, 64), iconSize: [64, 96], iconAnchor: [32, 88] }),
         zIndexOffset: 900,
       }).bindPopup(`${esc(crew.name)} — załoga MTC (podgląd demo). Czat live z translatorem w trybie gry.`).addTo(layer);
     }
-    L.marker([avatarPos.lat, avatarPos.lng], {
+    if (gameMode) L.marker([avatarPos.lat, avatarPos.lng], {
       icon: L.divIcon({ className: 'mtc-avatar-icon', html: avatarHtml('Ty · MTC', true, 96), iconSize: [150, 150], iconAnchor: [75, 138] }),
       zIndexOffset: 1000,
     }).bindPopup('Twój awatar MTC — kliknij mapę lub użyj WASD/strzałek, aby się poruszyć').addTo(layer);
-  }, [visiblePins, visibleCatalog, jobs, category, avatarPos, onPinClick, effectiveEngine]);
+  }, [visiblePins, visibleCatalog, jobs, category, avatarPos, onPinClick, effectiveEngine, gameMode]);
 
   // Route A→B: OSRM demo, fallback straight line
   useEffect(() => {
@@ -366,7 +366,7 @@ export const MtcCleanMap: React.FC<Props> = ({
             ))}
           </div>
           <p className="px-1 text-[10px] font-semibold text-slate-500 dark:text-slate-400">
-            Na globie tylko 192 znaczniki stolic — oferty pracy w trakcie rozwoju, znacznik GPS: 📞 „kiedyś zadzwonimy”.
+            Na globie tylko 192 znaczniki stolic — oferty pracy w trakcie rozwoju, znacznik GPS: 📞 „jak będziemy w strefie naborów pracowniczych, na pewno się odezwiemy”.
             Praca lokalna na zlecenie: krótkie zlecenia jednodniowe, np. montaż półki, pomoc na jeden dzień.
             Widocznych: {visiblePins.length + (category === 'ZLECENIA' ? jobs.length : visibleCatalog.length)}.
           </p>
@@ -447,14 +447,16 @@ export const MtcCleanMap: React.FC<Props> = ({
                       <div style={{ width: 14, height: 14, borderRadius: 9999, background: category === 'NOCLEGI' ? '#0891b2' : '#7c3aed', border: '2px solid #fff' }} />
                     </AdvancedMarker>
                   ))}
-                  {CREW_DEMO.map((crew) => (
+                  {gameMode && CREW_DEMO.map((crew) => (
                     <AdvancedMarker key={crew.name} position={{ lat: avatarPos.lat + crew.dLat, lng: avatarPos.lng + crew.dLng }} title={`${crew.name} — załoga MTC (demo)`} zIndex={900}>
                       <AvatarFigure size={64} name={crew.name} />
                     </AdvancedMarker>
                   ))}
-                  <AdvancedMarker position={avatarPos} title="Twój awatar MTC" zIndex={1000}>
-                    <AvatarFigure size={96} walking={walking} name="Ty · MTC" live />
-                  </AdvancedMarker>
+                  {gameMode && (
+                    <AdvancedMarker position={avatarPos} title="Twój awatar MTC" zIndex={1000}>
+                      <AvatarFigure size={96} walking={walking} name="Ty · MTC" live />
+                    </AdvancedMarker>
+                  )}
                   {pointA && <AdvancedMarker position={pointA} title="A — start"><div style={{ width: 16, height: 16, borderRadius: 9999, background: '#16a34a', border: '2px solid #fff' }} /></AdvancedMarker>}
                   {pointB && <AdvancedMarker position={pointB} title={`B — ${pointB.label || 'cel'}`}><div style={{ width: 16, height: 16, borderRadius: 9999, background: '#e11d48', border: '2px solid #fff' }} /></AdvancedMarker>}
                   <GoogleRouteLine a={pointA} b={pointB} />
@@ -506,7 +508,7 @@ export const MtcCleanMap: React.FC<Props> = ({
           </p>
           <p className="mt-1 text-[11px] text-amber-200">{selectedPin.status}. Współrzędne orientacyjne, bez stawek płac.</p>
           <p className="mt-1.5 inline-flex items-center gap-1 rounded-full border border-cyan-300/40 bg-cyan-300/10 px-2.5 py-1 text-[10px] font-black text-cyan-100">
-            📞 Kiedyś zadzwonimy · We will call you someday
+            📞 Jak będziemy w strefie naborów pracowniczych, na pewno się odezwiemy · We will contact you when employee recruitment opens in your area
           </p>
           <p className="mt-1 text-[11px] text-slate-300">Oferta w trakcie rozwoju — zostaw wniosek w profilu pracownika, kontakt przez profil z translatorem. Bez obietnic zatrudnienia, terminów i stawek. Lokalnie także krótkie zlecenia jednodniowe, np. montaż półki.</p>
           <div className="mt-2 flex flex-wrap gap-1.5">

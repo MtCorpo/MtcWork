@@ -274,7 +274,7 @@ const RULES: Rule[] = [
   {
     keys: ['prac', 'kurier', 'courier', 'job', 'ogłoszen', 'ogloszen', 'zleceni', 'medyk', 'medic', 'arbeit', 'робот', 'empleo', 'trabajo', '工作'],
     answer: {
-      pl: 'Praca i ogłoszenia są w MTC Work & Crew: kurierzy, pomocnicy, obsługa lokali, medycy i krótkie zlecenia lokalne, np. montaż półki na jeden dzień. Znaczniki 192 stolic mają opis „oferty w trakcie rozwoju — kiedyś zadzwonimy”. Nie obiecujemy zatrudnienia ani stawek. Aplikacja: mtcorpo.github.io/MtcWork',
+      pl: 'Praca i ogłoszenia są w MTC Work & Crew: kurierzy, pomocnicy, obsługa lokali, medycy i krótkie zlecenia lokalne, np. montaż półki na jeden dzień. Znaczniki 192 stolic mają opis „oferty w trakcie rozwoju — jak będziemy w strefie naborów pracowniczych, na pewno się odezwiemy”. Nie obiecujemy zatrudnienia ani stawek. Aplikacja: mtcorpo.github.io/MtcWork',
       en: 'Jobs and listings live in MTC Work & Crew: couriers, helpers, locale staff, medics and short local gigs. The 192-capital markers say “offers under development — we will call you someday”. No employment or rate promises.',
       de: 'Jobs und Anzeigen sind in MTC Work & Crew: Kuriere, Helfer, Lokalpersonal, Mediziner und kurze lokale Aufträge. Die 192 Hauptstadt-Marker: „Angebote im Aufbau — wir rufen irgendwann an“.',
       ua: 'Робота й оголошення — у MTC Work & Crew: кур’єри, помічники, персонал закладів, медики та короткі локальні завдання. Маркери 192 столиць: «пропозиції в розробці — колись зателефонуємо».',

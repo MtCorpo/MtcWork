@@ -163,7 +163,7 @@ interface GlobeUi {
 const GLOBE_UI: Record<GlobeLang, GlobeUi> = {
   pl: {
     mtcAnnouncements: 'Ogłoszenia MTC', offersInDevelopment: 'oferty w trakcie rozwoju',
-    willCall: 'kiedyś zadzwonimy', offersCount: '{n} ofert', prev: 'Poprzednie', next: 'Następne',
+    willCall: 'jak będziemy w strefie naborów pracowniczych, na pewno się odezwiemy', offersCount: '{n} ofert', prev: 'Poprzednie', next: 'Następne',
     switchAnnouncements: 'Przełącz ogłoszenia', localOneDay: 'Praca lokalna, jednodniowa — np. montaż półki',
     jobs: 'Zlecenia', stays: 'Noclegi', transport: 'Komunikacja', giveWork: 'Dam pracę', lookingForWork: 'Szukam',
     searchCity: 'Wpisz miasto (np. Berlin, Madryt…)', voivodeship: 'Województwo',
